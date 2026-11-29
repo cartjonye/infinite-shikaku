@@ -25,11 +25,13 @@ import {
 import { MIN_PLAY_ZOOM, Renderer, type Camera, type Preview } from './render';
 import {
   PREFIX,
+  SCHEMA,
   clearSave,
   freshSave,
   loadSave,
   sanitize,
   modeVariant,
+  parseSeedCode,
   placedArea,
   saveOptions,
   savedOptions,
@@ -125,11 +127,13 @@ let preview: Preview | null = null;
 let lastInteracted: Zone | null = null;
 
 // ---------- persistence ----------
+/** True while playing a world from a typed seed code: never saved, never counted. */
+let seeded = false;
 let saveTimer: number | undefined;
 function saveNow() {
   window.clearTimeout(saveTimer);
   flushProfile();
-  if (!inGame) return;
+  if (!inGame || seeded) return; // a seeded game is never saved
   save.cam = { ...cam };
   if (run) {
     // Time Attack is never saved; a Survival run keeps one slot per world until it ends
@@ -477,7 +481,7 @@ function onSolved(z: Zone) {
   st.totalSolveMs += ms;
   const bs = (st.bySize[z.size] ??= { solved: 0, totalMs: 0, bestMs: null });
   const isBest = bs.solved > 0 && (bs.bestMs === null || ms < bs.bestMs);
-  const allTimeBest = recordSolve('infinity', z.size, ms);
+  const allTimeBest = !seeded && recordSolve('infinity', z.size, ms);
   bs.solved++;
   bs.totalMs += ms;
   bs.bestMs = bs.bestMs === null ? ms : Math.min(bs.bestMs, ms);
@@ -828,7 +832,7 @@ function modeName(mode: ModeId, opts: ModeOptions = {}): string {
   return MODE_NAMES[mode];
 }
 /** Top-left of the HUD: the mode as a two-tone wordmark (Mosaic is a patchwork of colours). */
-function renderHudMode(mode: ModeId, opts: ModeOptions, style?: PlayStyle) {
+function renderHudMode(mode: ModeId, opts: ModeOptions, style?: PlayStyle | 'seeded') {
   let word: string;
   if (mode === 'mosaic') word = [...'Mosaic'].map((ch, i) => `<span class="mz${i % 5}">${ch}</span>`).join('');
   else if (mode === 'journey') word = '<span class="hm-gold">Journey</span>';
@@ -836,7 +840,8 @@ function renderHudMode(mode: ModeId, opts: ModeOptions, style?: PlayStyle) {
     word = `${MODE_NAMES[mode]} <span class="hm-gold">${
       mode === 'classic' ? DIFFICULTY_NAMES[opts.difficulty ?? 'easy'] : `${opts.size ?? 8}×${opts.size ?? 8}`
     }</span>`;
-  $('#hud-mode').innerHTML = `${style && style !== 'infinity' ? `<div class="hm-style">${STYLE_NAMES[style]}</div>` : ''}<div class="hm-word">${word}</div>`;
+  const label = style === 'seeded' ? 'Seeded' : style && style !== 'infinity' ? STYLE_NAMES[style] : '';
+  $('#hud-mode').innerHTML = `${label ? `<div class="hm-style">${label}</div>` : ''}<div class="hm-word">${word}</div>`;
 }
 
 function modePills(mode: ModeId, opts: ModeOptions = {}): (string | [string, string])[] {
@@ -863,7 +868,7 @@ function renderStats() {
   ];
   $('#stats-grid').innerHTML = statGrid(rows);
   $('#stats-sizes').innerHTML = sizeTable(st.bySize);
-  $('#pause-mode').innerHTML = pills(modePills(save.mode, saveOptions(save)));
+  $('#pause-mode').innerHTML = pills([...(seeded ? [['Seeded', 'gold'] as [string, string]] : []), ...modePills(save.mode, saveOptions(save))]);
 }
 /** Solved count, best and average time per grid size, smallest first. */
 function sizeTable(bySize: Record<string, SizeStats>): string {
@@ -941,7 +946,15 @@ $('#btn-pause-help').addEventListener('click', () => {
   pauseModal.hidden = true;
   openGuide();
 });
-$('#btn-menu').addEventListener('click', endSession);
+$('#btn-menu').addEventListener('click', async () => {
+  if (
+    seeded &&
+    save.solved.length > 0 &&
+    !(await askConfirm({ title: 'Leave this world?', body: "Seeded games aren't saved.", ok: 'Leave', danger: true }))
+  )
+    return;
+  endSession();
+});
 document.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', closeModals));
 document.querySelectorAll('.modal').forEach((m) =>
   m.addEventListener('click', (e) => {
@@ -1035,7 +1048,7 @@ function nextSingle(newlyOpen: Zone[]) {
   }, 600);
 }
 
-async function startSession(d: SaveData) {
+async function startSession(d: SaveData, o: { seeded?: boolean } = {}) {
   menuStatus('');
   showLoading('Building your world');
   let L: WorldLayout;
@@ -1048,10 +1061,11 @@ async function startSession(d: SaveData) {
   } finally {
     hideLoading();
   }
-  setSession(L, d, true);
+  seeded = !!o.seeded;
+  setSession(L, d, !seeded);
   run = null;
   runPhase = null;
-  renderHudMode(d.mode, saveOptions(d));
+  renderHudMode(d.mode, saveOptions(d), seeded ? 'seeded' : undefined);
   inGame = true;
   document.body.classList.add('in-game');
   document.body.classList.remove('in-run');
@@ -1073,6 +1087,8 @@ function endSession() {
   resultsModal.hidden = true;
   stopCountdown();
   const style: PlayStyle = run ? run.style : 'infinity';
+  const wasSeeded = seeded;
+  seeded = false;
   run = null;
   runPhase = null;
   inGame = false;
@@ -1081,7 +1097,8 @@ function endSession() {
   easierBtn.hidden = true;
   hideToast();
   menuEl.hidden = false;
-  showStyle(style);
+  if (wasSeeded) showSeeded();
+  else showStyle(style);
 }
 
 async function newGame(m: ModeId, opts: ModeOptions = {}) {
@@ -1138,6 +1155,7 @@ function startCountdown(sub: string) {
 }
 
 async function startRun(r: RunState, resume?: SaveData) {
+  seeded = false;
   const d = resume ?? { ...freshSave(r.mode, runOptions(r)), seenHelp: true };
   menuStatus('');
   showLoading('Building your world');
@@ -1338,7 +1356,14 @@ const STYLE_PITCH: Record<PlayStyle, string> = {
 
 const menuEl = $('#menu');
 let menuStyle: PlayStyle | null = null;
-let profileOpen = false;
+/** The extra home-menu pages (none while home or a play style is shown). */
+let menuPage: 'profile' | 'seeded' | null = null;
+const MENU_SCREENS = ['#menu-home', '#menu-style', '#menu-profile', '#menu-seeded'];
+function showScreen(id: string) {
+  for (const s of MENU_SCREENS) $(s).hidden = s !== id;
+  menuStatus('');
+  menuEl.scrollTop = 0;
+}
 function menuStatus(msg: string) {
   $('#menu-status').textContent = msg;
 }
@@ -1368,20 +1393,14 @@ function ago(t: number) {
 
 function showHome() {
   menuStyle = null;
-  profileOpen = false;
-  menuStatus('');
-  $('#menu-home').hidden = false;
-  $('#menu-style').hidden = true;
-  $('#menu-profile').hidden = true;
+  menuPage = null;
+  showScreen('#menu-home');
 }
 
 function showStyle(style: PlayStyle) {
   menuStyle = style;
-  profileOpen = false;
-  menuStatus('');
-  $('#menu-home').hidden = true;
-  $('#menu-profile').hidden = true;
-  $('#menu-style').hidden = false;
+  menuPage = null;
+  showScreen('#menu-style');
   $('#style-title').textContent = STYLE_NAMES[style];
   $('#style-pitch').textContent = STYLE_PITCH[style];
   $('#infinity-panel').hidden = style !== 'infinity';
@@ -1588,14 +1607,48 @@ document.querySelectorAll<HTMLButtonElement>('.style-btn').forEach((b) =>
 );
 $('#btn-back').addEventListener('click', showHome);
 
+// ---------- seeded: play any world from its code, never saved or counted ----------
+const seedInput = $<HTMLInputElement>('#seed-input');
+const seedPlay = $<HTMLButtonElement>('#btn-seed-play');
+function showSeeded() {
+  menuStyle = null;
+  menuPage = 'seeded';
+  showScreen('#menu-seeded');
+  renderSeedPreview();
+}
+function renderSeedPreview() {
+  const code = seedInput.value.trim();
+  const p = code ? parseSeedCode(code) : null;
+  seedPlay.disabled = !p;
+  if (!code) return setHtml($('#seed-preview'), '');
+  if (!p) return setHtml($('#seed-preview'), pills([['Not a valid seed', 'dim']]));
+  setHtml(
+    $('#seed-preview'),
+    pills([
+      ...modePills(p.mode, p.opts),
+      ...(p.version !== SCHEMA ? [['From another version: the world may differ', 'dim'] as [string, string]] : []),
+    ]),
+  );
+}
+function playSeed() {
+  const p = parseSeedCode(seedInput.value);
+  if (!p) return;
+  seedInput.blur();
+  startSession({ ...freshSave(p.mode, p.opts), seed: p.seed, seenHelp: true }, { seeded: true });
+}
+seedInput.addEventListener('input', renderSeedPreview);
+seedInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') playSeed();
+});
+seedPlay.addEventListener('click', playSeed);
+$('#btn-seeded').addEventListener('click', showSeeded);
+$('#btn-seeded-back').addEventListener('click', showHome);
+
 // ---------- profile: all-time statistics ----------
 function showProfile() {
   menuStyle = null;
-  profileOpen = true;
-  menuStatus('');
-  $('#menu-home').hidden = true;
-  $('#menu-style').hidden = true;
-  $('#menu-profile').hidden = false;
+  menuPage = 'profile';
+  showScreen('#menu-profile');
   renderProfile();
 }
 function renderProfile() {
@@ -1666,7 +1719,7 @@ function handleBack(): boolean {
     closeModals();
     return true;
   }
-  if (menuStyle || profileOpen) {
+  if (menuStyle || menuPage) {
     showHome();
     return true;
   }
@@ -1700,7 +1753,7 @@ function frame(now: number) {
     }
   } else if (inGame && !countdownActive && !document.hidden && !anyModalOpen()) {
     save.stats.totalPlayMs += dt;
-    addPlayTime(dt);
+    if (!seeded) addPlayTime(dt);
     const z = timerRunning();
     if (z) save.timers[z.key] += dt;
     // autosave so a reload never loses more than a few seconds of clock

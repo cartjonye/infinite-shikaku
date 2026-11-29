@@ -31,7 +31,7 @@ Mosaic details:
 
 ## Play styles
 
-The main menu offers three play styles. Each shows the four modes as animated cards, Singles on top and World below.
+The main menu offers three play styles, each with a one-line summary under its name, and below them two smaller entries, **Profile** and **Seeded**. Each play style shows the four modes as animated cards, Singles on top and World below.
 
 - **Infinity**: tap a card for its sheet with **Continue** or **New** (Classic asks for a difficulty, Focused for a size). One save per mode.
 - **Time Attack**: clear as much area as possible in 2, 5 or 10 minutes, in a fresh game of the chosen mode. Not saved; personal bests are kept per mode, option and length.
@@ -47,6 +47,8 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 **Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(version)(mode)(option)_(seed)`, e.g. `6CLHA_1K9ZQ3`: version, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. A `schema` marker guards the format: when it changes, all older keys are wiped once.
 
 **Profile** (main menu) shows all-time statistics across every mode and play style: zones solved, area cleared, time solving, average solve, runs finished, total play time, zones per play style (Infinity, Time Attack, Survival) and a per-grid-size table of solved count, best and average time. They live in the `profile` key, apart from the saves, so deleting or restarting a save keeps them; the first time the game starts with this key missing it is built from the stats in the existing saves. In runs, each zone's own solve time is timed alongside the run clock for this table. At the bottom, **Delete statistics** clears the profile and personal bests (saves stay) and **Reset progress** deletes every Infinity save and Survival run in progress (statistics, bests and settings stay); both ask first in the in-game dialog. Logic lives in `src/profile.ts`.
+
+**Seeded** (main menu) plays any world from a seed code, such as one copied from the pause sheet. Type or paste the code; the mode and option it encodes show as you type, and Play stays off until the code is valid. A code from another schema version still plays, with a note that the world may differ. Seeded games play like Infinity but are never saved (the player's own save for that mode is not touched) and never count toward the Profile statistics. Leaving a seeded world with solved zones asks first; it returns to the Seeded screen.
 
 **Pause** (the ⏸ button or Esc) stops the timer and shows that mode's stats, including a per-grid-size table of solved count, best and average time, plus How to play and Back to menu.
 
