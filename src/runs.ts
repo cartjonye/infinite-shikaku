@@ -160,6 +160,11 @@ export function loadRecords(): Record<string, RunRecord> {
   return read<Record<string, RunRecord>>(RECORDS_KEY) ?? {};
 }
 
+/** Forget every personal best. */
+export function clearRecords() {
+  kv.remove(RECORDS_KEY);
+}
+
 export function getRecord(key: string): RunRecord | null {
   return loadRecords()[key] ?? null;
 }

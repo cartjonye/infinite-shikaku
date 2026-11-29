@@ -38,12 +38,14 @@ import {
   writeSave,
   type ModeOptions,
   type SaveData,
+  type SizeStats,
 } from './storage';
 import { rectsOverlap, type Rect } from './types';
 import {
   TA_MINUTES,
   clearSurvival,
   creditSolve,
+  clearRecords,
   getRecord,
   loadPrefs,
   loadSurvival,
@@ -59,11 +61,19 @@ import {
   type RunState,
   type RunStyle,
 } from './runs';
+import {
+  addPlayTime,
+  deleteStatistics,
+  flushProfile,
+  loadProfile,
+  recordRunEnd,
+  recordSolve,
+  resetProgress,
+  type PlayStyle,
+} from './profile';
 import { World } from './world';
 import { ZoneCache } from './zones';
 
-/** The three ways to play, shown on the main menu. */
-type PlayStyle = 'infinity' | RunStyle;
 /** Mode cards are laid out by family: Singles on top, World below. */
 const MODE_ROWS: { family: 'singles' | 'world'; label: string; modes: ModeId[] }[] = [
   { family: 'singles', label: 'Singles', modes: ['classic', 'focused'] },
@@ -118,6 +128,7 @@ let lastInteracted: Zone | null = null;
 let saveTimer: number | undefined;
 function saveNow() {
   window.clearTimeout(saveTimer);
+  flushProfile();
   if (!inGame) return;
   save.cam = { ...cam };
   if (run) {
@@ -208,7 +219,12 @@ function onScreen(z: Zone) {
 const playableZoom = () => cam.zoom >= MIN_PLAY_ZOOM;
 /** True while the active zone's clock is counting. */
 function timerRunning(): Zone | null {
-  if (run || countdownActive) return null; // runs use one shared clock; nothing runs during the countdown
+  if (run) return null; // runs show one shared clock
+  return zoneClock();
+}
+/** The zone whose own solve clock counts now (in runs too, for the all-time stats). */
+function zoneClock(): Zone | null {
+  if (countdownActive) return null; // nothing runs during the countdown
   if (!inGame || document.hidden || anyModalOpen() || !playableZoom()) return null;
   const z = activeZone();
   return z && z.key in save.timers && onScreen(z) ? z : null;
@@ -455,12 +471,13 @@ function onSolved(z: Zone) {
   const p = zones.get(z)!;
   const ms = save.timers[k] ?? 0;
   const newlyOpen = world.markSolved(z, p);
-  if (run) return onRunSolved(z, newlyOpen);
+  if (run) return onRunSolved(z, newlyOpen, ms);
   const st = save.stats;
   st.zonesSolved++;
   st.totalSolveMs += ms;
   const bs = (st.bySize[z.size] ??= { solved: 0, totalMs: 0, bestMs: null });
   const isBest = bs.solved > 0 && (bs.bestMs === null || ms < bs.bestMs);
+  const allTimeBest = recordSolve('infinity', z.size, ms);
   bs.solved++;
   bs.totalMs += ms;
   bs.bestMs = bs.bestMs === null ? ms : Math.min(bs.bestMs, ms);
@@ -471,7 +488,10 @@ function onSolved(z: Zone) {
     save.seenSizes.push(bigger.size);
     revealExpansion(bigger);
   } else {
-    toast(`Solved in ${fmt(ms)}`, isBest ? { pill: `Best ${z.size}×${z.size} yet` } : undefined);
+    toast(
+      `Solved in ${fmt(ms)}`,
+      allTimeBest ? { pill: `All-time best ${z.size}×${z.size}` } : isBest ? { pill: `Best ${z.size}×${z.size} yet` } : undefined,
+    );
   }
   saveNow();
   if (navigator.vibrate) {
@@ -842,18 +862,22 @@ function renderStats() {
     ['Total play time', fmt(st.totalPlayMs)],
   ];
   $('#stats-grid').innerHTML = statGrid(rows);
-  const sizes = Object.keys(st.bySize)
-    .map(Number)
-    .sort((a, b) => a - b);
-  $('#stats-sizes').innerHTML = sizes.length
-    ? `<table><thead><tr><th>Grid</th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody>${sizes
-        .map((n) => {
-          const b = st.bySize[n];
-          return `<tr><td>${n}×${n}</td><td>${b.solved}</td><td>${b.bestMs === null ? '–' : fmt(b.bestMs)}</td><td>${fmt(b.totalMs / b.solved)}</td></tr>`;
-        })
-        .join('')}</tbody></table>`
-    : '<p class="muted">Solve a Shikaku to see your times for each grid size.</p>';
+  $('#stats-sizes').innerHTML = sizeTable(st.bySize);
   $('#pause-mode').innerHTML = pills(modePills(save.mode, saveOptions(save)));
+}
+/** Solved count, best and average time per grid size, smallest first. */
+function sizeTable(bySize: Record<string, SizeStats>): string {
+  const sizes = Object.keys(bySize)
+    .map(Number)
+    .filter((n) => bySize[n].solved > 0)
+    .sort((a, b) => a - b);
+  if (!sizes.length) return '<p class="muted">Solve a Shikaku to see your times for each grid size.</p>';
+  return `<table><thead><tr><th>Grid</th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody>${sizes
+    .map((n) => {
+      const b = bySize[n];
+      return `<tr><td>${n}×${n}</td><td>${b.solved}</td><td>${b.bestMs === null ? '–' : fmt(b.bestMs)}</td><td>${fmt(b.totalMs / b.solved)}</td></tr>`;
+    })
+    .join('')}</tbody></table>`;
 }
 const statGrid = (rows: [string, string][]) =>
   rows.map(([k, v]) => `<div class="stat"><div class="stat-v">${esc(v)}</div><div class="stat-k">${esc(k)}</div></div>`).join('');
@@ -1163,9 +1187,10 @@ function floatText(z: Zone, text: string) {
   window.setTimeout(() => el.remove(), 1400);
 }
 
-function onRunSolved(z: Zone, newlyOpen: Zone[]) {
+function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   if (!run) return;
   const bonus = creditSolve(run, z.size);
+  recordSolve(run.style, z.size, ms);
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
   floatText(z, run.style === 'survival' ? `+${Math.round(bonus / 1000)}s` : `+${area(z.size * z.size)}`);
@@ -1228,6 +1253,7 @@ function endRun(surrendered = false) {
   const key = recordKey(run.style, run.mode, runOptions(run), run.minutes);
   const previous = getRecord(key);
   const isBest = submitRecord(run);
+  recordRunEnd(run.style);
   if (run.style === 'survival') clearSurvival(run.mode, runOptions(run));
   closeModals();
   showResults(run, isBest, previous, surrendered);
@@ -1312,6 +1338,7 @@ const STYLE_PITCH: Record<PlayStyle, string> = {
 
 const menuEl = $('#menu');
 let menuStyle: PlayStyle | null = null;
+let profileOpen = false;
 function menuStatus(msg: string) {
   $('#menu-status').textContent = msg;
 }
@@ -1341,15 +1368,19 @@ function ago(t: number) {
 
 function showHome() {
   menuStyle = null;
+  profileOpen = false;
   menuStatus('');
   $('#menu-home').hidden = false;
   $('#menu-style').hidden = true;
+  $('#menu-profile').hidden = true;
 }
 
 function showStyle(style: PlayStyle) {
   menuStyle = style;
+  profileOpen = false;
   menuStatus('');
   $('#menu-home').hidden = true;
+  $('#menu-profile').hidden = true;
   $('#menu-style').hidden = false;
   $('#style-title').textContent = STYLE_NAMES[style];
   $('#style-pitch').textContent = STYLE_PITCH[style];
@@ -1557,6 +1588,63 @@ document.querySelectorAll<HTMLButtonElement>('.style-btn').forEach((b) =>
 );
 $('#btn-back').addEventListener('click', showHome);
 
+// ---------- profile: all-time statistics ----------
+function showProfile() {
+  menuStyle = null;
+  profileOpen = true;
+  menuStatus('');
+  $('#menu-home').hidden = true;
+  $('#menu-style').hidden = true;
+  $('#menu-profile').hidden = false;
+  renderProfile();
+}
+function renderProfile() {
+  const p = loadProfile();
+  const runs = p.runs.timeattack + p.runs.survival;
+  $('#profile-since').textContent = p.zonesSolved
+    ? `All-time statistics since ${new Date(p.since).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+    : 'Your all-time statistics across every mode will show up here.';
+  $('#profile-grid').innerHTML = statGrid([
+    ['Zones solved', p.zonesSolved.toLocaleString('en-US')],
+    ['Area cleared', area(p.area)],
+    ['Time solving', fmt(p.totalSolveMs)],
+    ['Average solve', p.zonesSolved ? fmt(p.totalSolveMs / p.zonesSolved) : '–'],
+    ['Runs finished', String(runs)],
+    ['Total play time', fmt(p.totalPlayMs)],
+  ]);
+  $('#profile-styles').innerHTML = pills(
+    (['infinity', 'timeattack', 'survival'] as PlayStyle[]).map((s) => [`${STYLE_NAMES[s]} ${p.byStyle[s].toLocaleString('en-US')}`, p.byStyle[s] ? 'gold' : 'dim']),
+  );
+  $('#profile-sizes').innerHTML = sizeTable(p.bySize);
+}
+$('#btn-profile').addEventListener('click', showProfile);
+$('#btn-profile-back').addEventListener('click', showHome);
+$('#btn-delete-stats').addEventListener('click', async () => {
+  const ok = await askConfirm({
+    title: 'Delete statistics?',
+    body: 'Your all-time statistics and personal bests will be gone. Your saved games stay.',
+    ok: 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
+  deleteStatistics();
+  clearRecords();
+  renderProfile();
+  menuStatus('Statistics deleted');
+});
+$('#btn-reset-progress').addEventListener('click', async () => {
+  const ok = await askConfirm({
+    title: 'Reset progress?',
+    body: 'Every saved world, level and Survival run in progress will be gone. Your statistics stay.',
+    ok: 'Reset',
+    danger: true,
+  });
+  if (!ok) return;
+  resetProgress();
+  renderProfile();
+  menuStatus('Progress reset');
+});
+
 // ---------- phone apps: back button and backgrounding ----------
 /** Android back: close what is on top, pause a game, step back in the menu; false = leave the app. */
 function handleBack(): boolean {
@@ -1578,7 +1666,7 @@ function handleBack(): boolean {
     closeModals();
     return true;
   }
-  if (menuStyle) {
+  if (menuStyle || profileOpen) {
     showHome();
     return true;
   }
@@ -1598,6 +1686,9 @@ function frame(now: number) {
     if (runPhase === 'live' && !countdownActive && !document.hidden && !anyModalOpen()) {
       run.clockMs -= dt;
       run.elapsedMs += dt;
+      addPlayTime(dt);
+      const z = zoneClock();
+      if (z) save.timers[z.key] += dt;
       if (run.style === 'survival') {
         saveAcc += dt;
         if (saveAcc > 2000) {
@@ -1609,6 +1700,7 @@ function frame(now: number) {
     }
   } else if (inGame && !countdownActive && !document.hidden && !anyModalOpen()) {
     save.stats.totalPlayMs += dt;
+    addPlayTime(dt);
     const z = timerRunning();
     if (z) save.timers[z.key] += dt;
     // autosave so a reload never loses more than a few seconds of clock
@@ -1653,6 +1745,8 @@ function onResize() {
 window.addEventListener('resize', onResize);
 onResize();
 
+// the first time: build the profile from the existing saves, before any can be deleted
+loadProfile();
 // start on the menu over an idle backdrop
 setSession(layout, save, false);
 $('#menu-logo').innerHTML = brandArt();

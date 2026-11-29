@@ -419,6 +419,13 @@ body:not(.in-game) #board { filter: blur(12px) brightness(0.38) saturate(0.8); }
 .style-title { font-size: clamp(30px, 9vw, 40px); font-weight: 900; margin: 0; line-height: 1.05; }
 .style-pitch { color: #d4d7e3; font-size: 15.5px; line-height: 1.45; margin: 8px 0 18px; }
 .mode-save { margin-bottom: 12px; min-height: 22px; }
+.profile-btn { margin-top: 12px; padding: 14px 22px; font-size: 17px; font-weight: 800; background: rgba(26, 29, 41, 0.6); }
+.profile-btn svg { color: var(--dim); }
+.profile-label { margin: 18px 0 8px; }
+#menu-profile .stats-sizes { margin-top: 0; }
+#menu-profile .stats-sizes .muted { margin: 0; }
+.profile-danger { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+.profile-danger button { width: 100%; }
 
 /* ---------- run setup ---------- */
 .run-panel {
