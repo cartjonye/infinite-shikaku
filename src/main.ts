@@ -1246,11 +1246,11 @@ function openRunPause() {
     ['Area cleared', area(runArea(run))],
     ['Zones solved', String(run.zones)],
     run.style === 'survival' ? ['Survived', fmt(run.elapsedMs)] : ['Time played', fmt(run.elapsedMs)],
+    // Singles have one Shikaku next, so only its size's bonus; World modes show the smallest and biggest grids
     ...(run.style === 'survival'
-      ? ([
-          ['Next 6×6 bonus', `+${survivalBonusMs(6, run.zones + 1) / 1000}s`],
-          ['Next 24×24 bonus', `+${survivalBonusMs(24, run.zones + 1) / 1000}s`],
-        ] as [string, string][])
+      ? (isSingles(layout) ? [(world.openZones()[0] ?? layout.levelZone(layout.current())).size] : [6, 24]).map(
+          (n): [string, string] => [`Next ${n}×${n} bonus`, `+${survivalBonusMs(n, run!.zones + 1) / 1000}s`],
+        )
       : []),
   ];
   $('#run-pause-stats').innerHTML = statGrid(rows);
