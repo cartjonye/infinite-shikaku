@@ -71,7 +71,22 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 ## Scale
 
-`tests/scale.test.ts` plays 5,000 zones in each mode: solve bookkeeping averages well under 0.1 ms, the save stays near 65 KB, and reloading takes about 40 ms. Solved zones are generated in a Web Worker and the puzzle cache is bounded, so large worlds reload without freezing.
+`tests/scale.test.ts` plays 5,000 zones in each mode: solve bookkeeping averages well under 0.1 ms, the save stays near 65 KB, and reloading takes about 40 ms (the test prints these numbers on every run). Solved zones are generated in a Web Worker and the puzzle cache is bounded, so large worlds reload without freezing.
+
+## Testing
+
+| Command | What it runs |
+|---|---|
+| `npm test` | Unit tests (Vitest, `tests/`), about 4 s |
+| `npm run test:coverage` | The same, with a coverage gate on the game logic (DOM and platform files excluded) |
+| `npm run test:e2e` | Browser smoke tests (Playwright, `e2e/`) against the production build |
+
+- `tests/setup.ts` gives every test file an in-memory localStorage and resets storage, kv and the profile before each test. Shared fakes and the brute-force tiler live in `tests/helpers.ts`.
+- `tests/golden.test.ts` pins the random number generator, the layouts and generated puzzles. Solved zones are regenerated from the seed, so if one of these fails, the change rewrites existing worlds. Undo it, or make it on purpose: bump `SCHEMA` in `src/storage.ts` and refresh the values with `GOLDEN_PRINT=1 npx vitest run tests/golden.test.ts`.
+- The solver is cross-checked against an independent brute-force tiler, both on generated puzzles and on random small grids with zero, one or several solutions.
+- Timing checks in `tests/scale.test.ts` are ceilings about 10x the measured values, so a slow CI runner does not fail them.
+- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run and Seeded play. Locally they use the installed Chromium; the deploy workflow installs it first.
+- The deploy workflow (`pages.yml`) runs the coverage gate and the browser tests before publishing; the Android workflow runs the unit tests.
 
 ## Platforms
 

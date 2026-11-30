@@ -24,8 +24,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
+      # unit tests with the coverage gate
+      - run: npm run test:coverage
       - run: npm run build
+      # browser smoke tests against the production build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - uses: actions/configure-pages@v5
         with:
           enablement: true
