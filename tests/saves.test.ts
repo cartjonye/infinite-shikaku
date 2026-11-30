@@ -76,12 +76,12 @@ describe('seed codes', () => {
   it('reads at a glance before the underscore', () => {
     expect(seedCode(save('classic', { difficulty: 'hard' }))).toBe(`${SCHEMA}CLHA_21I3V9`);
     expect(seedCode(save('classic', { difficulty: 'easy' }))).toMatch(new RegExp(`^${SCHEMA}CLEA_`));
-    expect(seedCode(save('classic', { difficulty: 'medium' }))).toMatch(/^\dCLME_/);
-    expect(seedCode(save('classic', { difficulty: 'expert' }))).toMatch(/^\dCLEX_/);
-    expect(seedCode(save('focused', { size: 6 }))).toMatch(/^\dFC06_/);
-    expect(seedCode(save('focused', { size: 24 }))).toMatch(/^\dFC24_/);
-    expect(seedCode(save('journey'))).toMatch(/^\dJO00_/);
-    expect(seedCode(save('mosaic'))).toMatch(/^\dMO00_/);
+    expect(seedCode(save('classic', { difficulty: 'medium' }))).toMatch(/^a1CLME_/);
+    expect(seedCode(save('classic', { difficulty: 'expert' }))).toMatch(/^a1CLEX_/);
+    expect(seedCode(save('focused', { size: 6 }))).toMatch(/^a1FC06_/);
+    expect(seedCode(save('focused', { size: 24 }))).toMatch(/^a1FC24_/);
+    expect(seedCode(save('journey'))).toMatch(/^a1JO00_/);
+    expect(seedCode(save('mosaic'))).toMatch(/^a1MO00_/);
   });
 
   it('round-trips every mode and option, including extreme seeds', () => {
@@ -99,9 +99,31 @@ describe('seed codes', () => {
       }
   });
 
+  it('reads codes from other schemas, including the old numeric ones', () => {
+    expect(SCHEMA).toBe('a1');
+    expect(parseSeedCode('6CLHA_21I3V9')).toEqual({ version: '6', mode: 'classic', opts: { difficulty: 'hard' }, seed: 123456789 });
+    expect(parseSeedCode('A2MO00_1')).toEqual({ version: 'a2', mode: 'mosaic', opts: {}, seed: 1 });
+    expect(parseSeedCode('  a1fc12_zz  ')).toEqual({ version: 'a1', mode: 'focused', opts: { size: 12 }, seed: 35 * 36 + 35 });
+  });
+
   it('rejects malformed codes', () => {
-    for (const bad of ['', 'CLHA_123', '6XXHA_1', '6CLZZ_1', '6FC07_1', '6JO12_1', '6CLHA-1', '6CLHA_', '12345CLHA_1', '6CLHA_ZZZZZZZZ'])
+    for (const bad of [
+      '',
+      'CLHA_123',
+      'a1XXHA_1',
+      'a1CLZZ_1',
+      'a1FC07_1',
+      'a1JO12_1',
+      'a1CLHA-1',
+      'a1CLHA_',
+      '12345CLHA_1',
+      'a1234CLHA_1',
+      'aaCLHA_1',
+      'a1CLHA_ZZZZZZZZ',
+      'a1CLHA_1Z141Z4', // 2^32: one past the largest seed
+    ])
       expect(parseSeedCode(bad)).toBeNull();
+    expect(parseSeedCode('a1CLHA_1Z141Z3')!.seed).toBe(0xffffffff);
   });
 });
 

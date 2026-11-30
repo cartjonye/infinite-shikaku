@@ -10,12 +10,19 @@ import { rectArea, type Rect } from './types';
 /**
  * Storage schema. Every key the game writes starts with PREFIX. When the stored schema
  * differs from SCHEMA, all of them are wiped once (saves, run slots, records, prefs,
- * the controls card flag): older data uses mode names and layouts that no longer exist.
+ * the profile, the controls card flag): older data uses formats that no longer exist.
+ *
+ * Schemas are named by release stage and number: a1, a2, ... during alpha, then b1, ...
+ * Bump it whenever stored data changes shape or old worlds would generate differently.
  */
 export const PREFIX = KEY_PREFIX;
-export const SCHEMA = 6;
+export const SCHEMA = 'a1';
 const SCHEMA_KEY = `${PREFIX}schema`;
 export const SAVE_VERSION = SCHEMA;
+/** The app version (package.json) that is running now. */
+export const APP_VERSION: string = __APP_VERSION__;
+/** The app version that last ran with this storage. */
+const VERSION_KEY = `${PREFIX}version`;
 
 /** Mode options: the difficulty for Classic, the grid size for Focused. */
 export interface ModeOptions {
@@ -57,7 +64,10 @@ export interface Stats {
 }
 
 export interface SaveData {
-  v: number;
+  /** storage schema (SCHEMA) */
+  v: string;
+  /** app version that last wrote this save */
+  appVersion?: string;
   mode: ModeId;
   /** Focused only: the chosen grid size */
   size?: number;
@@ -95,6 +105,7 @@ export const emptyStats = (): Stats => ({
 export function freshSave(mode: ModeId, opts: ModeOptions = {}): SaveData {
   return {
     v: SAVE_VERSION,
+    appVersion: APP_VERSION,
     mode,
     size: mode === 'focused' ? (opts.size ?? 8) : undefined,
     difficulty: mode === 'classic' ? (opts.difficulty ?? 'easy') : undefined,
@@ -140,15 +151,27 @@ function isValid(d: any, mode: ModeId): boolean {
   );
 }
 
-/** Wipe every key from an older schema, once. Returns true if anything was wiped. */
+/**
+ * Wipe every key from another schema, once, and record the running app version.
+ * Returns true if anything was wiped.
+ */
 export function ensureSchema(): boolean {
-  if (kv.get(SCHEMA_KEY) === String(SCHEMA)) return false;
-  const old = kv.keys().filter((k) => k.startsWith(PREFIX));
-  old.forEach(remove);
-  kv.set(SCHEMA_KEY, String(SCHEMA));
-  return old.length > 0;
+  let wiped = false;
+  if (kv.get(SCHEMA_KEY) !== SCHEMA) {
+    const old = kv.keys().filter((k) => k.startsWith(PREFIX));
+    old.forEach(remove);
+    kv.set(SCHEMA_KEY, SCHEMA);
+    wiped = old.length > 0;
+  }
+  if (kv.get(VERSION_KEY) !== APP_VERSION) kv.set(VERSION_KEY, APP_VERSION);
+  return wiped;
 }
 ensureSchema();
+
+/** The schema and app version recorded in storage (null when storage is unavailable). */
+export function storedVersions(): { schema: string | null; app: string | null } {
+  return { schema: kv.get(SCHEMA_KEY), app: kv.get(VERSION_KEY) };
+}
 
 /** The options a save was made with (only the field that matters for its mode). */
 export const saveOptions = (d: { mode: ModeId; size?: number; difficulty?: Difficulty }): ModeOptions =>
@@ -175,6 +198,7 @@ export function sanitize(d: SaveData, L: WorldLayout): SaveData {
 
 export function writeSave(d: SaveData): boolean {
   d.lastPlayed = Date.now();
+  d.appVersion = APP_VERSION;
   let json: string;
   try {
     json = JSON.stringify(d);
@@ -231,25 +255,27 @@ export function savedOptions(mode: ModeId): { opts: ModeOptions; summary: SaveSu
 }
 
 // ---------- seed codes ----------
-// (version)(mode, 2 chars)(option, 2 chars)_(seed in base 36), e.g. 6CLHA_1K9ZQ3.
+// (schema)(mode, 2 chars)(option, 2 chars)_(seed in base 36), e.g. a1CLHA_1K9ZQ3.
 // Everything before "_" is readable at a glance; the part after it is the world seed.
+// The schema is a stage letter plus a number (a1); older codes used a plain number (6).
 const MODE_CODES: Record<ModeId, string> = { classic: 'CL', focused: 'FC', journey: 'JO', mosaic: 'MO' };
 const DIFF_CODES: Record<Difficulty, string> = { easy: 'EA', medium: 'ME', hard: 'HA', expert: 'EX' };
 
-export function seedCode(d: { mode: ModeId; seed: number; size?: number; difficulty?: Difficulty }, version = SCHEMA): string {
+export function seedCode(d: { mode: ModeId; seed: number; size?: number; difficulty?: Difficulty }, version: string = SCHEMA): string {
   const o = saveOptions(d);
   const opt = d.mode === 'classic' ? DIFF_CODES[o.difficulty!] : d.mode === 'focused' ? String(o.size).padStart(2, '0') : '00';
   return `${version}${MODE_CODES[d.mode]}${opt}_${(d.seed >>> 0).toString(36).toUpperCase()}`;
 }
 
 export interface ParsedSeed {
-  version: number;
+  /** the schema the code was made with, lowercase: 'a1', or a legacy number such as '6' */
+  version: string;
   mode: ModeId;
   opts: ModeOptions;
   seed: number;
 }
 export function parseSeedCode(code: string): ParsedSeed | null {
-  const m = /^(\d{1,4})([A-Z]{2})([A-Z0-9]{2})_([0-9A-Z]{1,7})$/.exec(code.trim().toUpperCase());
+  const m = /^([A-Z]\d{1,3}|\d{1,4})([A-Z]{2})([A-Z0-9]{2})_([0-9A-Z]{1,7})$/.exec(code.trim().toUpperCase());
   if (!m) return null;
   const mode = (Object.keys(MODE_CODES) as ModeId[]).find((k) => MODE_CODES[k] === m[2]);
   if (!mode) return null;
@@ -265,5 +291,5 @@ export function parseSeedCode(code: string): ParsedSeed | null {
   } else if (m[3] !== '00') return null;
   const seed = parseInt(m[4], 36);
   if (!Number.isFinite(seed) || seed > 0xffffffff) return null;
-  return { version: Number(m[1]), mode, opts, seed };
+  return { version: m[1].toLowerCase(), mode, opts, seed };
 }

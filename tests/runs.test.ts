@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   SURVIVAL_BONUS_S,
@@ -132,21 +133,43 @@ describe('runs', () => {
   });
 });
 
-describe('storage schema', () => {
-  it('wipes every key from an older schema exactly once', async () => {
+describe('storage schema and versions', () => {
+  it('wipes every key from an older schema exactly once and records the app version', async () => {
     mem.clear();
-    mem.set('infinite-shikaku:classic:v4', '{}');
-    mem.set('infinite-shikaku:singles:v3', '{}');
-    mem.set('infinite-shikaku:records:v1', '{}');
+    mem.set('infinite-shikaku:schema', '6');
+    mem.set('infinite-shikaku:infinity:classic-easy', '{"v":6}');
+    mem.set('infinite-shikaku:records', '{}');
+    mem.set('infinite-shikaku:profile', '{"v":1}');
     mem.set('someone-else', 'keep');
     (localStorage as any).key = (i: number) => [...mem.keys()][i] ?? null;
     Object.defineProperty(localStorage, 'length', { get: () => mem.size, configurable: true });
-    const { ensureSchema, SCHEMA } = await import('../src/storage');
+    const { ensureSchema, storedVersions, SCHEMA, APP_VERSION } = await import('../src/storage');
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    expect(SCHEMA).toBe('a1');
+    expect(APP_VERSION).toBe(pkg.version);
+    expect(APP_VERSION).toBe('0.1.0');
     expect(ensureSchema()).toBe(true);
-    expect([...mem.keys()].sort()).toEqual(['infinite-shikaku:schema', 'someone-else']);
-    expect(mem.get('infinite-shikaku:schema')).toBe(String(SCHEMA));
+    expect([...mem.keys()].sort()).toEqual(['infinite-shikaku:schema', 'infinite-shikaku:version', 'someone-else']);
+    expect(storedVersions()).toEqual({ schema: 'a1', app: '0.1.0' });
     mem.set('infinite-shikaku:infinity:mosaic', '{}');
     expect(ensureSchema()).toBe(false);
     expect(mem.has('infinite-shikaku:infinity:mosaic')).toBe(true);
+    // a newer app on the same schema keeps the data and updates the version
+    mem.set('infinite-shikaku:version', '0.0.9');
+    expect(ensureSchema()).toBe(false);
+    expect(mem.get('infinite-shikaku:version')).toBe('0.1.0');
+    expect(mem.has('infinite-shikaku:infinity:mosaic')).toBe(true);
+  });
+
+  it('stamps saves with the schema and the app version that wrote them', async () => {
+    const { freshSave, writeSave, loadSave } = await import('../src/storage');
+    const d = freshSave('journey');
+    expect(d.v).toBe('a1');
+    d.appVersion = '0.0.1';
+    writeSave(d);
+    expect(JSON.parse(mem.get('infinite-shikaku:infinity:journey')!)).toMatchObject({ v: 'a1', appVersion: '0.1.0' });
+    // a save from the numeric schema era is not loaded
+    mem.set('infinite-shikaku:infinity:journey', JSON.stringify({ ...d, v: 6 }));
+    expect(loadSave('journey')).toBeNull();
   });
 });

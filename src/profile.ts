@@ -5,13 +5,14 @@
  */
 import { kv } from './kv';
 import { MODE_NAMES, type ModeId } from './layouts';
-import { PREFIX, clearSave, loadSave, modeOptionsList, type SizeStats } from './storage';
+import { PREFIX, SCHEMA, clearSave, loadSave, modeOptionsList, type SizeStats } from './storage';
 import { clearSurvival, type RunStyle } from './runs';
 
 export type PlayStyle = 'infinity' | RunStyle;
 
 export interface Profile {
-  v: 1;
+  /** storage schema (SCHEMA) */
+  v: string;
   /** when the profile started counting */
   since: number;
   zonesSolved: number;
@@ -33,7 +34,7 @@ const PROFILE_KEY = `${PREFIX}profile`;
 const ALL_MODES = Object.keys(MODE_NAMES) as ModeId[];
 
 export const emptyProfile = (): Profile => ({
-  v: 1,
+  v: SCHEMA,
   since: Date.now(),
   zonesSolved: 0,
   area: 0,
@@ -75,7 +76,7 @@ function read(): Profile | null {
   try {
     const raw = kv.get(PROFILE_KEY);
     const d = raw ? JSON.parse(raw) : null;
-    if (!d || d.v !== 1 || typeof d.zonesSolved !== 'number') return null;
+    if (!d || d.v !== SCHEMA || typeof d.zonesSolved !== 'number') return null;
     const e = emptyProfile();
     return {
       ...e,

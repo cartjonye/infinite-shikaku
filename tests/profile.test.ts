@@ -5,6 +5,7 @@ import {
   _resetProfileCache,
   addPlayTime,
   deleteStatistics,
+  emptyProfile,
   flushProfile,
   loadProfile,
   recordRunEnd,
@@ -72,6 +73,16 @@ describe('profile: all-time statistics', () => {
     expect(p.bySize[10].solved).toBe(1);
     expect(p.area).toBe(3 * 36 + 100);
     expect(p.runs).toEqual({ timeattack: 0, survival: 1 });
+  });
+
+  it('rebuilds a profile from another schema', () => {
+    const d = freshSave('focused', { size: 10 });
+    d.stats.zonesSolved = 2;
+    writeSave(d);
+    mem.set(PROFILE_KEY, JSON.stringify({ ...emptyProfile(), v: 1, zonesSolved: 99 }));
+    const p = loadProfile();
+    expect(p.v).toBe('a1');
+    expect(p.zonesSolved).toBe(2);
   });
 
   it('writes play time on flush', () => {
