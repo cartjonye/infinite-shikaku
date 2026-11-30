@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createClassicLayout, createJourneyLayout } from '../src/layouts';
+import { loadProfile } from '../src/profile';
+import { World } from '../src/world';
 import {
   SCHEMA,
   emptyStats,
   freshSave,
   loadSave,
   modeVariant,
+  placedArea,
   sanitize,
   saveOptions,
   summarize,
@@ -121,6 +124,44 @@ describe('loading saves', () => {
     expect(back.seenSizes).toEqual([6]);
     expect(back.stats).toEqual({ ...emptyStats(), zonesSolved: 4 });
     expect(summarize('journey')!.zonesSolved).toBe(4);
+  });
+
+  it('never crashes on damaged fields: rejects the save or repairs it', () => {
+    const L = createJourneyLayout();
+    const base = freshSave('journey');
+    const damaged: [string, unknown][] = [
+      ['rects', null],
+      ['rects', []],
+      ['timers', null],
+      ['stats', null],
+      ['stats', { bySize: null }],
+      ['custom', null],
+      ['custom', 'x'],
+      ['opened', null],
+      ['opened', 'x'],
+      ['opened', [1, null, '6@0,0']],
+      ['solved', ['6@0,0', 7, null]],
+      ['active', 12],
+      ['cam', 'x'],
+      ['seenSizes', null],
+      ['rects', { '6@0,0': null, '6@6,0': 'x', '6@0,6': [{ r: 0, c: 0, w: 2, h: 1 }] }],
+      ['timers', { '6@0,0': 'soon', '6@6,0': null }],
+    ];
+    for (const [field, value] of damaged) {
+      mem.set(KEY, JSON.stringify({ ...base, [field]: value }));
+      const what = `${field} = ${JSON.stringify(value)}`;
+      expect(() => {
+        const d = loadSave('journey');
+        if (!d) return;
+        const w = new World(L, sanitize(d, L));
+        w.openZones();
+        w.rects(L.origin.key).forEach((q) => q.w);
+        placedArea(d);
+        writeSave(d);
+        summarize('journey');
+        loadProfile();
+      }, what).not.toThrow();
+    }
   });
 
   it('refuses to write a save that cannot be serialised', () => {

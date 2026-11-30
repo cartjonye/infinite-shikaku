@@ -6,6 +6,8 @@ import {
   creditSolve,
   getRecord,
   isBetter,
+  loadPrefs,
+  loadRecords,
   loadSurvival,
   newRun,
   recordKey,
@@ -110,6 +112,55 @@ describe('runs', () => {
     const other = newRun('timeattack', 'mosaic', {}, 2);
     creditSolve(other, 6);
     expect(submitRecord(other)).toBe(true);
+  });
+
+  it('ignores a Survival slot that is over, from another mode, or damaged', () => {
+    const key = 'infinite-shikaku:survival:focused-8';
+    const run = newRun('survival', 'focused', { size: 8 });
+    const save = freshSave('focused', { size: 8 });
+    const put = (v: unknown) => mem.set(key, typeof v === 'string' ? v : JSON.stringify(v));
+    const cases: unknown[] = [
+      '{broken',
+      null,
+      { save },
+      { run },
+      { run: { ...run, clockMs: 0 }, save },
+      { run: { ...run, clockMs: 'lots' }, save },
+      { run: { ...run, area: null }, save },
+      { run: { ...run, style: 'timeattack' }, save },
+      { run: { ...run, mode: 'mosaic' }, save },
+      { run, save: { ...save, v: 6 } },
+      { run, save: { ...save, rects: null } },
+      { run, save: freshSave('focused', { size: 10 }) },
+    ];
+    for (const c of cases) {
+      put(c);
+      expect(loadSurvival('focused', { size: 8 }), JSON.stringify(c)).toBeNull();
+    }
+    put({ run: { ...run, bySize: null }, save: { ...save, opened: null } });
+    const ok = loadSurvival('focused', { size: 8 })!;
+    expect(ok.run.bySize).toEqual({});
+    expect(ok.save.opened).toEqual([]);
+  });
+
+  it('merges partial or unreadable prefs with the defaults', () => {
+    const base = { mode: 'classic', difficulty: 'easy', size: 8, minutes: 5 };
+    expect(loadPrefs()).toEqual({ timeattack: base, survival: base });
+    mem.set('infinite-shikaku:prefs', '{nope');
+    expect(loadPrefs()).toEqual({ timeattack: base, survival: base });
+    mem.set('infinite-shikaku:prefs', JSON.stringify({ survival: { mode: 'journey' } }));
+    expect(loadPrefs()).toEqual({ timeattack: base, survival: { ...base, mode: 'journey' } });
+  });
+
+  it('treats unreadable records as no records, and a first run with nothing done as no best', () => {
+    mem.set('infinite-shikaku:records', '{nope');
+    expect(loadRecords()).toEqual({});
+    expect(getRecord('ta:mosaic:5')).toBeNull();
+    expect(submitRecord(newRun('timeattack', 'mosaic', {}, 5))).toBe(false);
+    const r = newRun('timeattack', 'mosaic', {}, 5);
+    creditSolve(r, 6);
+    expect(submitRecord(r)).toBe(true);
+    expect(isBetter('survival', { area: 0, zones: 0, survivedMs: 1, date: 0 }, null)).toBe(true);
   });
 
   it('saves and clears a Survival run per world', () => {

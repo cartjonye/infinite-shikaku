@@ -136,16 +136,18 @@ function remove(key: string) {
   kv.remove(key);
 }
 
+const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === 'object' && !Array.isArray(x);
+
 function isValid(d: any, mode: ModeId): boolean {
   return (
-    d &&
+    isObj(d) &&
     d.v === SAVE_VERSION &&
     d.mode === mode &&
     typeof d.seed === 'number' &&
     Array.isArray(d.solved) &&
-    typeof d.rects === 'object' &&
-    typeof d.timers === 'object' &&
-    typeof d.stats === 'object' &&
+    isObj(d.rects) &&
+    isObj(d.timers) &&
+    isObj(d.stats) &&
     (mode !== 'focused' || typeof d.size === 'number') &&
     (mode !== 'classic' || typeof d.difficulty === 'string')
   );
@@ -177,10 +179,32 @@ export function storedVersions(): { schema: string | null; app: string | null } 
 export const saveOptions = (d: { mode: ModeId; size?: number; difficulty?: Difficulty }): ModeOptions =>
   d.mode === 'classic' ? { difficulty: d.difficulty ?? 'easy' } : d.mode === 'focused' ? { size: d.size ?? 8 } : {};
 
-export function loadSave(mode: ModeId, opts: ModeOptions = {}): SaveData | null {
-  const d = read(saveKey(mode, opts));
+/**
+ * Check stored save data and fill in what it lacks. Returns null when it is not a
+ * save of this mode and option. Optional fields of the wrong type are reset, so a
+ * damaged save never crashes the game.
+ */
+export function reviveSave(d: any, mode: ModeId, opts: ModeOptions = {}): SaveData | null {
   if (!isValid(d, mode) || modeVariant(mode, saveOptions(d)) !== modeVariant(mode, opts)) return null;
-  return { ...freshSave(mode, opts), ...d, mode, stats: { ...emptyStats(), ...d.stats } };
+  const f = freshSave(mode, opts);
+  const stats = { ...emptyStats(), ...d.stats };
+  if (!isObj(stats.bySize)) stats.bySize = {};
+  return {
+    ...f,
+    ...d,
+    mode,
+    solved: d.solved.filter((k: unknown) => typeof k === 'string'),
+    opened: Array.isArray(d.opened) ? d.opened.filter((k: unknown) => typeof k === 'string') : [],
+    custom: isObj(d.custom) ? d.custom : {},
+    active: typeof d.active === 'string' ? d.active : null,
+    cam: isObj(d.cam) ? d.cam : null,
+    seenSizes: Array.isArray(d.seenSizes) ? d.seenSizes : f.seenSizes,
+    stats,
+  };
+}
+
+export function loadSave(mode: ModeId, opts: ModeOptions = {}): SaveData | null {
+  return reviveSave(read(saveKey(mode, opts)), mode, opts);
 }
 
 /** Drop zone keys that do not exist in this layout (corrupt or foreign data). */
@@ -188,9 +212,9 @@ export function sanitize(d: SaveData, L: WorldLayout): SaveData {
   const ok = (k: string) => zoneByKey(L, k) !== null;
   d.solved = d.solved.filter(ok);
   const solved = new Set(d.solved);
-  for (const k of Object.keys(d.rects)) if (!ok(k) || solved.has(k)) delete d.rects[k];
-  for (const k of Object.keys(d.timers)) if (!ok(k) || solved.has(k)) delete d.timers[k];
-  for (const k of Object.keys(d.custom)) if (!solved.has(k)) delete d.custom[k];
+  for (const k of Object.keys(d.rects)) if (!ok(k) || solved.has(k) || !Array.isArray(d.rects[k])) delete d.rects[k];
+  for (const k of Object.keys(d.timers)) if (!ok(k) || solved.has(k) || !Number.isFinite(d.timers[k])) delete d.timers[k];
+  for (const k of Object.keys(d.custom)) if (!solved.has(k) || !Array.isArray(d.custom[k])) delete d.custom[k];
   d.opened = d.opened.filter((k) => ok(k) && !solved.has(k));
   if (d.active && (!ok(d.active) || solved.has(d.active))) d.active = null;
   return d;
@@ -218,7 +242,7 @@ export function clearSave(mode: ModeId, opts: ModeOptions = {}) {
  */
 export function placedArea(d: Pick<SaveData, 'rects'>): number {
   let n = 0;
-  for (const list of Object.values(d.rects)) for (const q of list) n += rectArea(q);
+  for (const list of Object.values(d.rects ?? {})) if (Array.isArray(list)) for (const q of list) n += rectArea(q);
   return n;
 }
 

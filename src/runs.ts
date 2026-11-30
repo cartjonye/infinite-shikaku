@@ -5,7 +5,7 @@
  */
 import { kv } from './kv';
 import { classicLevelSize, type Difficulty, type ModeId } from './layouts';
-import { PREFIX, modeVariant, type ModeOptions, type SaveData, type SizeStats } from './storage';
+import { PREFIX, modeVariant, reviveSave, type ModeOptions, type SaveData, type SizeStats } from './storage';
 
 export type RunStyle = 'timeattack' | 'survival';
 
@@ -199,9 +199,16 @@ export interface SurvivalSlot {
   run: RunState;
 }
 
+/** A saved Survival run in progress, or null when there is none or it is damaged or over. */
 export function loadSurvival(mode: ModeId, opts: ModeOptions = {}): SurvivalSlot | null {
-  const d = read<SurvivalSlot>(survivalKey(mode, opts));
-  return d && d.save && d.run && d.run.style === 'survival' && d.run.mode === mode && d.run.clockMs > 0 ? d : null;
+  const d = read<any>(survivalKey(mode, opts));
+  const run = d?.run;
+  if (!run || typeof run !== 'object' || run.style !== 'survival' || run.mode !== mode) return null;
+  const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+  if (!num(run.clockMs) || run.clockMs <= 0 || !num(run.elapsedMs) || !num(run.area) || !num(run.zones)) return null;
+  const save = reviveSave(d.save, mode, opts);
+  if (!save) return null;
+  return { save, run: { ...run, bySize: run.bySize && typeof run.bySize === 'object' ? run.bySize : {} } };
 }
 export function writeSurvival(save: SaveData, run: RunState): boolean {
   return write(survivalKey(run.mode, runOptions(run)), { save, run } satisfies SurvivalSlot);
