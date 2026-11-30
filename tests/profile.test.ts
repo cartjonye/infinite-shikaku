@@ -70,6 +70,29 @@ describe('profile: all-time statistics', () => {
     expect(p.zonesSolved).toBe(2);
   });
 
+  it('rebuilds an unreadable profile, and fills fields an older one lacks', () => {
+    mem.set(PROFILE_KEY, '{nope');
+    expect(loadProfile().zonesSolved).toBe(0);
+    const { byStyle: _b, runs: _r, bySize: _s, ...partial } = { ...emptyProfile(), zonesSolved: 5 };
+    mem.set(PROFILE_KEY, JSON.stringify({ ...partial, byStyle: { survival: 2 } }));
+    const p = reload();
+    expect(p.zonesSolved).toBe(5);
+    expect(p.byStyle).toEqual({ infinity: 0, timeattack: 0, survival: 2 });
+    expect(p.runs).toEqual({ timeattack: 0, survival: 0 });
+    expect(p.bySize).toEqual({});
+    expect(recordSolve('timeattack', 6, 1000)).toBe(false);
+  });
+
+  it('counts play time added before a solve with that solve', () => {
+    loadProfile();
+    addPlayTime(500);
+    addPlayTime(-20); // ignored
+    recordSolve('infinity', 8, 4000);
+    expect(reload().totalPlayMs).toBe(500);
+    flushProfile(); // nothing left to write
+    expect(reload().totalPlayMs).toBe(500);
+  });
+
   it('writes play time on flush', () => {
     loadProfile();
     addPlayTime(1200);
