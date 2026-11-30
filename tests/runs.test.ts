@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   SURVIVAL_BONUS_S,
   clearSurvival,
@@ -16,19 +16,10 @@ import {
   writeSurvival,
 } from '../src/runs';
 import { freshSave } from '../src/storage';
+import { mem } from './helpers';
 
-// minimal localStorage for node
-const mem = new Map<string, string>();
-(globalThis as any).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, String(v)),
-  removeItem: (k: string) => void mem.delete(k),
-  clear: () => mem.clear(),
-};
 
 describe('runs', () => {
-  beforeEach(() => mem.clear());
-
   it('survival bonus matrix: 9 sizes x 25 steps, agreed endpoints, monotonic', () => {
     const sizes = [6, 8, 10, 12, 15, 16, 18, 20, 24];
     expect(Object.keys(SURVIVAL_BONUS_S).map(Number)).toEqual(sizes);
@@ -135,14 +126,11 @@ describe('runs', () => {
 
 describe('storage schema and versions', () => {
   it('wipes every key from an older schema exactly once and records the app version', async () => {
-    mem.clear();
     mem.set('infinite-shikaku:schema', '6');
     mem.set('infinite-shikaku:infinity:classic-easy', '{"v":6}');
     mem.set('infinite-shikaku:records', '{}');
     mem.set('infinite-shikaku:profile', '{"v":1}');
     mem.set('someone-else', 'keep');
-    (localStorage as any).key = (i: number) => [...mem.keys()][i] ?? null;
-    Object.defineProperty(localStorage, 'length', { get: () => mem.size, configurable: true });
     const { ensureSchema, storedVersions, SCHEMA, APP_VERSION } = await import('../src/storage');
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     expect(SCHEMA).toBe('a1');

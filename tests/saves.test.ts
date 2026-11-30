@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DIFFICULTIES, FOCUSED_SIZES, createJourneyLayout, type ModeId } from '../src/layouts';
 import { World } from '../src/world';
 import {
@@ -13,22 +13,10 @@ import {
   summarize,
   writeSave,
 } from '../src/storage';
+import { mem } from './helpers';
 
-// minimal localStorage for node (storage is read lazily, so this can follow the imports)
-const mem = new Map<string, string>();
-(globalThis as any).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, String(v)),
-  removeItem: (k: string) => void mem.delete(k),
-  key: (i: number) => [...mem.keys()][i] ?? null,
-  get length() {
-    return mem.size;
-  },
-};
 
 describe('one save per difficulty and grid size', () => {
-  beforeEach(() => mem.clear());
-
   it('keeps Classic Easy and Classic Hard apart', () => {
     const easy = freshSave('classic', { difficulty: 'easy' });
     const hard = freshSave('classic', { difficulty: 'hard' });
@@ -43,12 +31,17 @@ describe('one save per difficulty and grid size', () => {
     expect(mem.has('infinite-shikaku:infinity:classic-hard')).toBe(true);
   });
 
-  it('keeps every Focused size apart and lists what is saved, newest first', async () => {
-    const a = freshSave('focused', { size: 6 });
-    writeSave(a);
-    await new Promise((r) => setTimeout(r, 5));
-    const b = freshSave('focused', { size: 12 });
-    writeSave(b);
+  it('keeps every Focused size apart and lists what is saved, newest first', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    writeSave(freshSave('focused', { size: 6 }));
+    vi.setSystemTime(2_000_000);
+    writeSave(freshSave('focused', { size: 12 }));
+    vi.setSystemTime(1_500_000);
+    writeSave(freshSave('focused', { size: 20 }));
+    expect(savedOptions('focused').map((x) => x.opts)).toEqual([{ size: 12 }, { size: 20 }, { size: 6 }]);
+    expect(summarize('focused', { size: 12 })!.lastPlayed).toBe(2_000_000);
+    clearSave('focused', { size: 20 });
     expect(savedOptions('focused').map((x) => x.opts)).toEqual([{ size: 12 }, { size: 6 }]);
     expect(summarize('focused', { size: 12 })!.size).toBe(12);
     expect(savedOptions('classic')).toEqual([]);

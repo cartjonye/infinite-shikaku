@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { freshSave, loadSave, writeSave } from '../src/storage';
 import { getRecord, loadPrefs, loadSurvival, newRun, savePrefs, submitRecord, writeSurvival, clearRecords, recordKey } from '../src/runs';
 import {
@@ -12,18 +12,8 @@ import {
   recordSolve,
   resetProgress,
 } from '../src/profile';
+import { mem } from './helpers';
 
-// minimal localStorage for node (storage is read lazily, so this can follow the imports)
-const mem = new Map<string, string>();
-(globalThis as any).localStorage = {
-  getItem: (k: string) => mem.get(k) ?? null,
-  setItem: (k: string, v: string) => void mem.set(k, String(v)),
-  removeItem: (k: string) => void mem.delete(k),
-  key: (i: number) => [...mem.keys()][i] ?? null,
-  get length() {
-    return mem.size;
-  },
-};
 const PROFILE_KEY = 'infinite-shikaku:profile';
 const reload = () => {
   _resetProfileCache();
@@ -31,11 +21,6 @@ const reload = () => {
 };
 
 describe('profile: all-time statistics', () => {
-  beforeEach(() => {
-    mem.clear();
-    _resetProfileCache();
-  });
-
   it('starts from the stats already in every save', () => {
     const a = freshSave('classic', { difficulty: 'easy' });
     a.stats = { ...a.stats, zonesSolved: 3, totalSolveMs: 9000, totalPlayMs: 20000, bySize: { 6: { solved: 3, totalMs: 9000, bestMs: 2000 } } };

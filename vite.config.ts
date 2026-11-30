@@ -8,5 +8,5 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   worker: { format: 'es' },
-  test: { environment: 'node' },
+  test: { environment: 'node', setupFiles: ['tests/setup.ts'] },
 } as any);
