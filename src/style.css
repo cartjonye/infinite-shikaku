@@ -166,6 +166,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
     radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)) bottom / 100% 12px no-repeat scroll;
 }
 .sheet-actions .stack { margin-top: 14px; }
+/* the size table's header stays in view while the stats scroll */
+.sheet-scroll .stats-sizes th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #1a1d29;
+  box-shadow: 0 1px 0 var(--line);
+}
 .sheet p { margin: 0 0 12px; line-height: 1.45; color: #d4d7e3; font-size: 15px; }
 .sheet .muted { color: var(--dim); font-size: 13.5px; }
 .sheet b { color: var(--accent); }
