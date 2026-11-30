@@ -5,7 +5,7 @@
  */
 import { kv } from './kv';
 import { classicLevelSize, type Difficulty, type ModeId } from './layouts';
-import { PREFIX, modeVariant, type ModeOptions, type SaveData } from './storage';
+import { PREFIX, modeVariant, type ModeOptions, type SaveData, type SizeStats } from './storage';
 
 export type RunStyle = 'timeattack' | 'survival';
 
@@ -80,6 +80,8 @@ export interface RunState {
   zones: number;
   /** zones solved per grid size */
   bySize: Record<string, number>;
+  /** solve times per grid size (missing in Survival runs saved before it existed) */
+  times?: Record<string, SizeStats>;
 }
 
 /** A run's mode options, in the shape saves and keys use. */
@@ -97,14 +99,21 @@ export function newRun(style: RunStyle, mode: ModeId, opts: ModeOptions = {}, mi
     area: 0,
     zones: 0,
     bySize: {},
+    times: {},
   };
 }
 
-/** Credit a solved zone. Returns the time bonus in ms (0 in Time Attack). */
-export function creditSolve(run: RunState, size: number): number {
+/** Credit a solved zone, with its solve time if known. Returns the time bonus in ms (0 in Time Attack). */
+export function creditSolve(run: RunState, size: number, ms?: number): number {
   run.zones++;
   run.area += size * size;
   run.bySize[size] = (run.bySize[size] ?? 0) + 1;
+  if (ms !== undefined) {
+    const t = ((run.times ??= {})[size] ??= { solved: 0, totalMs: 0, bestMs: null });
+    t.solved++;
+    t.totalMs += ms;
+    t.bestMs = t.bestMs === null ? ms : Math.min(t.bestMs, ms);
+  }
   if (run.style !== 'survival') return 0;
   const bonus = survivalBonusMs(size, run.zones);
   run.clockMs += bonus;

@@ -50,7 +50,7 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 **Seeded** (main menu) plays any world from a seed code, such as one copied from the pause sheet. Type or paste the code; the mode and option it encodes show as you type, and Play stays off until the code is valid. A code from another schema version still plays, with a note that the world may differ. Seeded games play like Infinity but are never saved (the player's own save for that mode is not touched) and never count toward the Profile statistics. Leaving a seeded world with solved zones asks first; it returns to the Seeded screen.
 
-**Pause** (the ⏸ button or Esc) stops the timer and shows that mode's stats, including a per-grid-size table of solved count, best and average time, plus How to play and Back to menu.
+**Pause** (the ⏸ button or Esc) stops the timer and shows that mode's stats, including a per-grid-size table of solved count, best and average time, plus How to play and Back to menu. The Time Attack and Survival pause sheet shows the same per-size table for the current run (each zone is timed from its first rectangle, alongside the run clock). Metrics on the pause sheets and the Profile are a compact label/value list.
 
 ## Timer and input rules
 

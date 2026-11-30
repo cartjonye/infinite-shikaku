@@ -884,8 +884,9 @@ function sizeTable(bySize: Record<string, SizeStats>): string {
     })
     .join('')}</tbody></table>`;
 }
+/** A compact list of metrics: label on the left, value on the right. */
 const statGrid = (rows: [string, string][]) =>
-  rows.map(([k, v]) => `<div class="stat"><div class="stat-v">${esc(v)}</div><div class="stat-k">${esc(k)}</div></div>`).join('');
+  rows.map(([k, v]) => `<div class="stat"><span class="stat-k">${esc(k)}</span><span class="stat-v">${esc(v)}</span></div>`).join('');
 
 // ---------- seed (bottom of the pause sheets): tap to copy ----------
 let seedResetTimer: number | undefined;
@@ -1207,7 +1208,7 @@ function floatText(z: Zone, text: string) {
 
 function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   if (!run) return;
-  const bonus = creditSolve(run, z.size);
+  const bonus = creditSolve(run, z.size, ms);
   recordSolve(run.style, z.size, ms);
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
@@ -1254,6 +1255,7 @@ function openRunPause() {
       : []),
   ];
   $('#run-pause-stats').innerHTML = statGrid(rows);
+  $('#run-pause-sizes').innerHTML = sizeTable(run.times ?? {});
   $('#btn-run-quit').textContent = run.style === 'survival' ? 'Save and quit' : 'Quit';
   $('#btn-run-surrender').hidden = run.style !== 'survival';
   runPauseModal.hidden = false;

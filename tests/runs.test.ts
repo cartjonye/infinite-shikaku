@@ -76,6 +76,20 @@ describe('runs', () => {
     expect(sv.bySize).toEqual({ 10: 1 });
   });
 
+  it('keeps solve times per grid size for the run', () => {
+    const r = newRun('survival', 'focused', { size: 8 });
+    creditSolve(r, 8, 12_000);
+    creditSolve(r, 8, 9_000);
+    creditSolve(r, 8); // no time known: counted, not timed
+    expect(r.bySize).toEqual({ 8: 3 });
+    expect(r.times).toEqual({ 8: { solved: 2, totalMs: 21_000, bestMs: 9_000 } });
+    // a Survival run saved before times existed
+    const old = newRun('survival', 'classic', { difficulty: 'easy' });
+    delete old.times;
+    creditSolve(old, 6, 5_000);
+    expect(old.times).toEqual({ 6: { solved: 1, totalMs: 5_000, bestMs: 5_000 } });
+  });
+
   it('builds stable record keys', () => {
     expect(recordKey('timeattack', 'mosaic', {}, 5)).toBe('ta:mosaic:5');
     expect(recordKey('timeattack', 'focused', { size: 12 }, 2)).toBe('ta:focused-12:2');
