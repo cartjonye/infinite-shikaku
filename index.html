@@ -77,38 +77,46 @@
     </div>
 
     <div id="pause-modal" class="modal" hidden>
-      <div class="sheet">
+      <div class="sheet pinned">
         <h2>Paused</h2>
         <div id="pause-mode" class="pill-row sheet-pills"></div>
-        <div id="stats-grid" class="stats-grid"></div>
-        <div id="stats-sizes" class="stats-sizes"></div>
-        <div class="stack">
-          <button class="primary" data-close>Resume</button>
-          <div class="row">
-            <button id="btn-pause-help" class="secondary">How to play</button>
-            <button id="btn-menu" class="secondary">Back to menu</button>
-          </div>
+        <div class="sheet-scroll">
+          <div id="stats-grid" class="stats-grid"></div>
+          <div id="stats-sizes" class="stats-sizes"></div>
         </div>
-        <button class="seed-btn" data-seed title="Copy this world's seed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+        <div class="sheet-actions">
+          <div class="stack">
+            <button class="primary" data-close>Resume</button>
+            <div class="row">
+              <button id="btn-pause-help" class="secondary">How to play</button>
+              <button id="btn-menu" class="secondary">Back to menu</button>
+            </div>
+          </div>
+          <button class="seed-btn" data-seed title="Copy this world's seed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+        </div>
       </div>
     </div>
 
 
     <div id="run-pause-modal" class="modal" hidden>
-      <div class="sheet">
+      <div class="sheet pinned">
         <h2>Paused</h2>
         <div id="run-pause-sub" class="pill-row sheet-pills"></div>
-        <div id="run-pause-stats" class="stats-grid"></div>
-        <div id="run-pause-sizes" class="stats-sizes"></div>
-        <div class="stack">
-          <button id="btn-run-resume" class="primary">Resume</button>
-          <div class="row">
-            <button id="btn-run-restart" class="secondary">Restart</button>
-            <button id="btn-run-quit" class="secondary">Quit</button>
-          </div>
-          <button id="btn-run-surrender" class="secondary surrender" hidden>Surrender</button>
+        <div class="sheet-scroll">
+          <div id="run-pause-stats" class="stats-grid"></div>
+          <div id="run-pause-sizes" class="stats-sizes"></div>
         </div>
-        <button class="seed-btn" data-seed title="Copy this world's seed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+        <div class="sheet-actions">
+          <div class="stack">
+            <button id="btn-run-resume" class="primary">Resume</button>
+            <div class="row">
+              <button id="btn-run-restart" class="secondary">Restart</button>
+              <button id="btn-run-quit" class="secondary">Quit</button>
+            </div>
+            <button id="btn-run-surrender" class="secondary surrender" hidden>Surrender</button>
+          </div>
+          <button class="seed-btn" data-seed title="Copy this world's seed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+        </div>
       </div>
     </div>
 
