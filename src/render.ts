@@ -4,6 +4,9 @@ import { World, sideScore, type SideState } from './world';
 import { rectContains, type Puzzle, type Rect } from './types';
 import { hashInts } from './rng';
 import { SIDES, diagonalZones, edgeNeighbours, sharedSpan, type Side, type Zone } from './layouts';
+import { currentTheme } from './theme';
+import { shade, withAlpha } from './theme/colour';
+import type { PieceStyle } from './theme/types';
 
 export interface Camera {
   x: number; // world cell coordinate at screen centre
@@ -16,26 +19,18 @@ export interface Preview {
   rect: Rect;
 }
 
-const PALETTE = [
-  '#f4b6a6', // coral
-  '#f7d58b', // butter
-  '#a8dcc0', // mint
-  '#9fc7f0', // sky
-  '#c9b3ef', // lilac
-  '#f2a9c9', // rose
-  '#b9e08f', // lime
-  '#8fd8dc', // teal
-  '#f0c29a', // apricot
-];
-
 const FADE_MS = 700;
 /** how long a wrong attempt stays visible while fading out */
 const FAIL_FADE_MS = 1000;
 
 /** Below this many pixels per cell the clue numbers are hidden and the board is not playable. */
 export const MIN_PLAY_ZOOM = 9;
-/** Clue numbers and board labels: the bundled Nunito (src/fonts.css), with fallbacks. */
-const NUM_FONT = '"Nunito Variable", ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+/** The theme's board colours and its numbers font, e.g. "800 12px Nunito". */
+const board = () => currentTheme().board;
+const numFont = (px: number) => {
+  const f = currentTheme().fonts;
+  return `${f.numbersWeight} ${px}px ${f.numbers}`;
+};
 /** Below this, zones are drawn in a simplified style. */
 const FAR_ZOOM = 7;
 
@@ -44,21 +39,6 @@ export class Renderer {
   w = 0;
   h = 0;
   dpr = 1;
-  colors = {
-    bg: '#12141c',
-    cell: '#232837',
-    cellClue: '#2b3144',
-    fog: '#191c27',
-    fogNear: '#1e2230',
-    text: '#eef0f7',
-    textDim: 'rgba(238,240,247,0.35)',
-    ink: '#1b1d26',
-    accent: '#ffcf6e',
-    invalid: '#5b6175',
-    ok: '#8ee0a8',
-    bad: '#ff6b6b',
-  };
-
   constructor(public canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
   }
@@ -120,16 +100,54 @@ export class Renderer {
     c.closePath();
   }
 
+  /** A piece's colour: fixed by its zone and number, so it never changes between sessions or themes. */
   colorFor(z: Zone, clueIdx: number) {
-    return PALETTE[hashInts(z.x0, z.y0, z.size, clueIdx) % PALETTE.length];
+    const pieces = board().pieces;
+    return pieces[hashInts(z.x0, z.y0, z.size, clueIdx) % pieces.length];
+  }
+
+  /**
+   * Paint a piece in the theme's piece style, leaving its rounded outline as the
+   * current path (the caller may stroke or flash it).
+   */
+  private piece(b: { x: number; y: number; w: number; h: number }, rad: number, s: number, fill: string, style: PieceStyle) {
+    const c = this.ctx;
+    c.fillStyle = fill;
+    if (style === 'glow' && s >= MIN_PLAY_ZOOM) {
+      c.save();
+      c.shadowColor = fill;
+      c.shadowBlur = s * 0.45;
+      this.rr(b.x, b.y, b.w, b.h, rad);
+      c.fill();
+      c.restore();
+    }
+    this.rr(b.x, b.y, b.w, b.h, rad);
+    c.fill();
+    if (style === 'bevel') {
+      const e = Math.max(1, Math.min(s * 0.1, b.w / 4, b.h / 4));
+      c.save();
+      c.clip();
+      c.fillStyle = shade(fill, 0.5);
+      c.fillRect(b.x, b.y, b.w, e);
+      c.fillRect(b.x, b.y, e, b.h);
+      c.fillStyle = shade(fill, -0.32);
+      c.fillRect(b.x, b.y + b.h - e, b.w, e);
+      c.fillRect(b.x + b.w - e, b.y + e, e, b.h - e);
+      c.restore();
+    } else if (style === 'outline') {
+      c.strokeStyle = board().ink;
+      c.lineWidth = Math.max(1.5, s * 0.07);
+      c.stroke();
+    }
   }
 
   draw(cam: Camera, world: World, zones: ZoneCache, preview: Preview | null, focus: Zone | null) {
     const c = this.ctx;
+    const B = board();
     const now = performance.now();
     let animating = false;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    c.fillStyle = this.colors.bg;
+    c.fillStyle = B.bg;
     c.fillRect(0, 0, this.w, this.h);
 
     const s = cam.zoom;
@@ -137,7 +155,7 @@ export class Renderer {
     const [wx0, wy0] = this.toWorld(cam, 0, 0);
     const [wx1, wy1] = this.toWorld(cam, this.w, this.h);
     const zoneGap = s * 0.22;
-    const rad = s * 0.16;
+    const rad = s * B.radius;
     const visible = world.layout.zonesInRect(wx0, wy0, wx1, wy1);
     zones.ensureCapacity(visible.length * 2);
 
@@ -160,14 +178,14 @@ export class Renderer {
       if (st === 'locked') {
         const nb = edgeNeighbours(world.layout, z);
         const near = SIDES.some((sd) => nb[sd].some((n) => world.status(n) !== 'locked'));
-        c.fillStyle = near ? this.colors.fogNear : this.colors.fog;
+        c.fillStyle = near ? B.fogNear : B.fog;
         if (far) c.fillRect(whole.x, whole.y, whole.w, whole.h);
         else {
           this.rr(whole.x, whole.y, whole.w, whole.h, rad * 1.5);
           c.fill();
         }
         if (s >= 14) {
-          c.fillStyle = 'rgba(255,255,255,0.035)';
+          c.fillStyle = withAlpha(B.fg, 0.035);
           for (let r = 0; r < z.size; r++)
             for (let cc = 0; cc < z.size; cc++) {
               const [px, py] = this.toScreen(cam, z.x0 + cc + 0.5, z.y0 + r + 0.5);
@@ -191,7 +209,7 @@ export class Renderer {
         if (st === 'solved') {
           c.globalAlpha *= 0.5;
           c.fillStyle = this.colorFor(z, 0);
-        } else c.fillStyle = this.colors.fogNear;
+        } else c.fillStyle = B.fogNear;
         if (far) c.fillRect(whole.x, whole.y, whole.w, whole.h);
         else {
           this.rr(whole.x, whole.y, whole.w, whole.h, rad * 1.5);
@@ -202,13 +220,13 @@ export class Renderer {
 
       const solved = st === 'solved';
       if (!solved) {
-        c.strokeStyle = focus === z ? 'rgba(255,207,110,0.55)' : 'rgba(255,255,255,0.08)';
+        c.strokeStyle = focus === z ? withAlpha(B.accent, 0.55) : withAlpha(B.fg, 0.08);
         c.lineWidth = Math.max(1, s * 0.05);
         this.rr(whole.x - s * 0.06, whole.y - s * 0.06, whole.w + s * 0.12, whole.h + s * 0.12, rad * 2);
         c.stroke();
         if (far) {
           // far zoom: one tile instead of every cell
-          c.fillStyle = this.colors.cell;
+          c.fillStyle = B.cell;
           this.rr(whole.x, whole.y, whole.w, whole.h, rad * 2);
           c.fill();
         } else {
@@ -216,7 +234,7 @@ export class Renderer {
           for (let r = 0; r < z.size; r++)
             for (let cc = 0; cc < z.size; cc++) {
               const b = this.box(cam, z, { r, c: cc, w: 1, h: 1 }, inset);
-              c.fillStyle = clueSet.has(r * z.size + cc) ? this.colors.cellClue : this.colors.cell;
+              c.fillStyle = clueSet.has(r * z.size + cc) ? B.cellClue : B.cell;
               this.rr(b.x, b.y, b.w, b.h, rad);
               c.fill();
             }
@@ -232,22 +250,22 @@ export class Renderer {
         const q = shown[i];
         const idx = direct ? i : World.matchClue(p, q);
         const b = this.box(cam, z, q, inset);
-        c.fillStyle = idx >= 0 ? this.colorFor(z, idx) : this.colors.invalid;
+        const fill = idx >= 0 ? this.colorFor(z, idx) : B.invalid;
         if (far) {
+          c.fillStyle = fill;
           c.fillRect(b.x, b.y, b.w, b.h);
           return;
         }
-        this.rr(b.x, b.y, b.w, b.h, rad);
-        c.fill();
+        this.piece(b, rad, s, fill, B.pieceStyle);
         if (idx < 0) {
-          c.strokeStyle = 'rgba(255,255,255,0.45)';
+          c.strokeStyle = withAlpha(B.fg, 0.45);
           c.setLineDash([s * 0.12, s * 0.1]);
           c.lineWidth = Math.max(1, s * 0.04);
           c.stroke();
           c.setLineDash([]);
         }
         if (flash < 900) {
-          c.fillStyle = `rgba(255,255,255,${0.55 * (1 - flash / 900)})`;
+          c.fillStyle = withAlpha(B.fg, 0.55 * (1 - flash / 900));
           c.fill();
         }
       }
@@ -259,9 +277,9 @@ export class Renderer {
           const owned = solved || shown.some((o) => rectContains(o, q.r, q.c));
           const [px, py] = this.toScreen(cam, z.x0 + q.c + 0.5, z.y0 + q.r + 0.5);
           const fs = s * (q.v >= 10 ? 0.46 : 0.55);
-          c.font = `800 ${fs}px ${NUM_FONT}`;
-          if (solved) c.fillStyle = 'rgba(27,29,38,0.55)';
-          else c.fillStyle = owned ? this.colors.ink : this.colors.text;
+          c.font = numFont(fs);
+          if (solved) c.fillStyle = B.solvedInk;
+          else c.fillStyle = owned ? B.ink : B.text;
           c.fillText(String(q.v), px, py + fs * 0.04);
         }
       }
@@ -301,36 +319,36 @@ export class Renderer {
       const kind = p ? World.classify(p, preview.rect) : 'none';
       const area = preview.rect.w * preview.rect.h;
       let label = `${preview.rect.w}×${preview.rect.h} = ${area}`;
-      let color = this.colors.text;
+      let color = B.text;
       if (kind === 'ok') {
-        color = this.colors.ok;
-        c.fillStyle = 'rgba(142,224,168,0.45)';
+        color = B.ok;
+        c.fillStyle = withAlpha(B.ok, 0.45);
         this.rr(b.x, b.y, b.w, b.h, rad);
         c.fill();
-        c.strokeStyle = this.colors.ok;
+        c.strokeStyle = B.ok;
         c.lineWidth = Math.max(1.5, s * 0.06);
         c.stroke();
       } else if (kind === 'fail') {
-        color = this.colors.bad;
+        color = B.bad;
         this.failMark(b, rad, s);
       } else {
         label = 'No number';
-        color = this.colors.textDim;
-        c.fillStyle = 'rgba(255,255,255,0.08)';
+        color = B.textDim;
+        c.fillStyle = withAlpha(B.fg, 0.08);
         this.rr(b.x, b.y, b.w, b.h, rad);
         c.fill();
-        c.strokeStyle = 'rgba(255,255,255,0.35)';
+        c.strokeStyle = withAlpha(B.fg, 0.35);
         c.setLineDash([s * 0.15, s * 0.12]);
         c.lineWidth = Math.max(1.2, s * 0.04);
         c.stroke();
         c.setLineDash([]);
       }
       const fs = Math.max(12, Math.min(22, s * 0.42));
-      c.font = `800 ${fs}px ${NUM_FONT}`;
+      c.font = numFont(fs);
       const tw = c.measureText(label).width + fs;
       const lx = b.x + b.w / 2;
       const ly = b.y - fs * 1.1;
-      c.fillStyle = 'rgba(10,12,18,0.85)';
+      c.fillStyle = B.label;
       this.rr(lx - tw / 2, ly - fs * 0.75, tw, fs * 1.5, fs * 0.5);
       c.fill();
       c.fillStyle = color;
@@ -355,8 +373,9 @@ export class Renderer {
   ) {
     const c = this.ctx;
     const lw = Math.max(2, cam.zoom * 0.12);
-    const gold = 'rgba(255,207,110,0.85)';
-    const dim = 'rgba(255,255,255,0.14)';
+    const B = board();
+    const gold = withAlpha(B.accent, 0.85);
+    const dim = withAlpha(B.fg, 0.14);
     let best: SideState | null = null;
     for (const st of world.sideStates(z)) {
       if (st.solved === 0 && !(st.needsDiag && st.diagSolved)) continue;
@@ -388,7 +407,7 @@ export class Renderer {
     }
     if (!best) return;
     const fs = Math.max(11, lockSize * 0.42);
-    c.font = `800 ${fs}px ${NUM_FONT}`;
+    c.font = numFont(fs);
     c.fillStyle = gold;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -406,17 +425,18 @@ export class Renderer {
     const [x0, y0] = this.toScreen(cam, origin.x0, origin.y0);
     const w = origin.size * cam.zoom;
     if (x0 + w < -30 || y0 + w < -30 || x0 > this.w + 30 || y0 > this.h + 30) return;
-    const gold = '#ffcf6e';
+    const B = board();
+    const gold = B.accent;
     if (w < 44) {
       // pin
       const cx = x0 + w / 2;
       const cy = y0 + w / 2;
-      c.fillStyle = 'rgba(255,207,110,0.25)';
+      c.fillStyle = withAlpha(B.accent, 0.25);
       c.beginPath();
       c.arc(cx, cy, 11, 0, Math.PI * 2);
       c.fill();
       c.fillStyle = gold;
-      c.strokeStyle = this.colors.bg;
+      c.strokeStyle = B.bg;
       c.lineWidth = 2;
       c.beginPath();
       c.arc(cx, cy, 5.5, 0, Math.PI * 2);
@@ -438,16 +458,16 @@ export class Renderer {
     const tiles = this.box(cam, origin, { r: 0, c: 0, w: origin.size, h: origin.size }, inset);
     const lw = Math.max(1.5, cam.zoom * 0.05);
     const pad = cam.zoom * 0.035; // half of the gap between neighbouring tiles
-    c.strokeStyle = 'rgba(255,207,110,0.95)';
+    c.strokeStyle = withAlpha(B.accent, 0.95);
     c.lineWidth = lw;
-    this.rr(tiles.x - pad, tiles.y - pad, tiles.w + 2 * pad, tiles.h + 2 * pad, cam.zoom * 0.16 + pad);
+    this.rr(tiles.x - pad, tiles.y - pad, tiles.w + 2 * pad, tiles.h + 2 * pad, cam.zoom * B.radius + pad);
     c.stroke();
     const g = inset.t;
     const r = Math.max(10, Math.min(15, cam.zoom * 0.36));
     const cx = x0 + w / 2;
     const cy = y0 + g;
     c.fillStyle = gold;
-    c.strokeStyle = this.colors.bg;
+    c.strokeStyle = B.bg;
     c.lineWidth = 2.5;
     c.beginPath();
     c.arc(cx, cy, r, 0, Math.PI * 2);
@@ -455,7 +475,7 @@ export class Renderer {
     c.stroke();
     // house glyph
     const u = r * 0.52;
-    c.fillStyle = this.colors.ink;
+    c.fillStyle = B.ink;
     c.beginPath();
     c.moveTo(cx - u * 1.15, cy - u * 0.05);
     c.lineTo(cx, cy - u * 1.1);
@@ -502,10 +522,11 @@ export class Renderer {
     const c = this.ctx;
     c.save();
     c.globalAlpha = alpha;
-    c.fillStyle = 'rgba(255,107,107,0.28)';
+    const B = board();
+    c.fillStyle = withAlpha(B.bad, 0.28);
     this.rr(b.x, b.y, b.w, b.h, rad);
     c.fill();
-    c.strokeStyle = this.colors.bad;
+    c.strokeStyle = B.bad;
     c.lineWidth = Math.max(1.5, s * 0.07);
     c.stroke();
     c.restore();
@@ -514,8 +535,9 @@ export class Renderer {
   private lock(x: number, y: number, size: number) {
     const c = this.ctx;
     c.save();
-    c.strokeStyle = 'rgba(255,255,255,0.18)';
-    c.fillStyle = 'rgba(255,255,255,0.12)';
+    const B = board();
+    c.strokeStyle = withAlpha(B.fg, 0.18);
+    c.fillStyle = withAlpha(B.fg, 0.12);
     c.lineWidth = size * 0.1;
     c.beginPath();
     c.arc(x, y - size * 0.12, size * 0.22, Math.PI, 0);

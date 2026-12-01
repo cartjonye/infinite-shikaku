@@ -74,6 +74,7 @@ import {
   type PlayStyle,
 } from './profile';
 import { World } from './world';
+import { onThemeChange } from './theme';
 import { ZoneCache } from './zones';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
@@ -112,6 +113,8 @@ let save: SaveData = { ...freshSave('journey'), seed: 20261116 };
 let world = new World(layout, save);
 let dirty = true;
 let zones = new ZoneCache(save.seed, layout, () => (dirty = true));
+// a new theme repaints the board at once
+onThemeChange(() => (dirty = true));
 
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 140;

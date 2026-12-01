@@ -200,6 +200,7 @@ export function modeArt(mode: ModeId): string {
     const C = 3 * BEAT;
     const tl = new Timeline('journey', C);
     const rnd = seeded(0x7e57ab1e); // fixed, so the picture is the same every time
+    /** `col` is an art colour class (art-1 … art-5), so the picture follows the theme. */
     type Cell = { x: number; y: number; w: number; col: string; ring: number };
     /** The cells of a square ring (or the 2×2 centre). */
     const ring = (half: number, size: number, col: string, idx: number, full = false): Cell[] => {
@@ -211,9 +212,9 @@ export function modeArt(mode: ModeId): string {
             out.push({ x: 60 - half + i * size + 1, y: 45 - half + j * size + 1, w: size - 2, col, ring: idx });
       return out;
     };
-    const core = ring(8, 8, '#f7d58b', 0, true);
-    const r1 = ring(20, 10, '#9fc7f0', 1);
-    const r2 = ring(36, 12, '#c9b3ef', 2);
+    const core = ring(8, 8, 'art-5', 0, true);
+    const r1 = ring(20, 10, 'art-1', 1);
+    const r2 = ring(36, 12, 'art-4', 2);
     /** Side or corner neighbours across the small gap between tiles. */
     const touches = (a: Cell, b: Cell) =>
       Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)) <= 7 && Math.max(0, a.y - (b.y + b.w), b.y - (a.y + a.w)) <= 7;
@@ -253,7 +254,7 @@ export function modeArt(mode: ModeId): string {
       // a solid tile that simply fades in where it belongs
       const at = start.get(c)!;
       const style = tl.anim([[0, 'opacity:0'], [at, 'opacity:0'], [at + fadeOf(c), 'opacity:1'], [FADE_AT, 'opacity:1'], [C, 'opacity:0']], SOFT);
-      return `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.w}" rx="2" fill="${c.col}" data-ring="${c.ring}" data-at="${at.toFixed(3)}" data-done="${doneAt(c).toFixed(3)}" class="ma-anim" ${style}/>`;
+      return `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.w}" rx="2" data-ring="${c.ring}" data-at="${at.toFixed(3)}" data-done="${doneAt(c).toFixed(3)}" class="ma-anim ${c.col}" ${style}/>`;
     };
     const cells = [...core, ...r1, ...r2].map(cell).join('');
     return `<svg ${VIEW}>${tl.style()}${cells}</svg>`;

@@ -8,14 +8,27 @@
     <title>Infinite Shikaku</title>
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <!-- first paint: dark and calm before the stylesheet and the game arrive -->
+    <!-- first paint: the colours of the player's theme (saved by src/theme), before the stylesheet and the game arrive -->
+    <script>
+      try {
+        var t = JSON.parse(localStorage.getItem('infinite-shikaku:boot-theme') || 'null');
+        if (t && t.bg) {
+          var r = document.documentElement.style;
+          r.setProperty('--boot-bg', t.bg);
+          r.setProperty('--boot-text', t.text);
+          r.setProperty('--boot-dim', t.dim);
+          r.colorScheme = t.scheme;
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', t.bg);
+        }
+      } catch (e) {}
+    </script>
     <style>
-      html, body { margin: 0; height: 100%; background: #12141c; color: #eef0f7; }
+      html, body { margin: 0; height: 100%; background: var(--bg, var(--boot-bg, #12141c)); color: var(--text, var(--boot-text, #eef0f7)); }
       body:not(.ready) > :not(#boot) { visibility: hidden; }
-      #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #12141c; transition: opacity 0.35s ease; }
+      #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg, var(--boot-bg, #12141c)); transition: opacity 0.35s ease; }
       #boot.gone { opacity: 0; pointer-events: none; }
       #boot .boot-art { width: 96px; height: 96px; }
-      #boot .boot-text { font: 700 13px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa0b4; }
+      #boot .boot-text { font: 700 13px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim, var(--boot-dim, #9aa0b4)); }
     </style>
   </head>
   <body>
