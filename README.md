@@ -42,13 +42,13 @@ Run logic lives in `src/runs.ts`.
 
 ## Saves
 
-Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
+Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
 
 **Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(schema)(mode)(option)_(seed)`, e.g. `a1CLHA_1K9ZQ3`: schema, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. Codes are read case-insensitively, and older codes with a numeric schema (such as `6CLHA_…`) still parse.
 
 **Versions.** Two versions are stored. The `schema` key holds the storage schema (`SCHEMA` in `src/storage.ts`), named by release stage and number: `a1`, `a2`, … during alpha, then `b1`, …. Every save and the profile carry it as `v`. When the stored schema differs from the game's, every `infinite-shikaku:` key is wiped once, so bump it whenever stored data changes shape or old worlds would generate differently. The `version` key holds the app version that last ran (from `package.json`, currently 0.1.0), and each save records the version that last wrote it as `appVersion`, for future migrations. The app version is injected at build time as `__APP_VERSION__` (`vite.config.ts`); the Android `versionName` matches it.
 
-**Profile** (main menu) shows all-time statistics across every mode and play style: zones solved, area cleared, time solving, average solve, runs finished, total play time, zones per play style (Infinity, Time Attack, Survival) and a per-grid-size table of solved count, best and average time. They live in the `profile` key, apart from the saves, so deleting or restarting a save keeps them; the first time the game starts with this key missing it is built from the stats in the existing saves. In runs, each zone's own solve time is timed alongside the run clock for this table. At the bottom, **Delete statistics** clears the profile and personal bests (saves stay) and **Reset progress** deletes every Infinity save and Survival run in progress (statistics, bests and settings stay); both ask first in the in-game dialog. Logic lives in `src/profile.ts`.
+**Profile** (main menu) shows all-time statistics across every mode and play style: zones solved, area cleared, time solving, average solve, runs finished, total play time, zones per play style (Infinity, Time Attack, Survival) and a per-grid-size table of solved count, best and average time. They live in the `profile` key, apart from the saves, so deleting or restarting a save keeps them; the first time the game starts with this key missing it is built from the stats in the existing saves. In runs, each zone's own solve time is timed alongside the run clock for this table. Below them, **Theme** picks the look of the whole game (see Themes); the choice is saved per device and applies at once. At the bottom, **Delete statistics** clears the profile and personal bests (saves stay) and **Reset progress** deletes every Infinity save and Survival run in progress (statistics, bests and settings stay); both ask first in the in-game dialog. Logic lives in `src/profile.ts`.
 
 **Seeded** (main menu) plays any world from a seed code, such as one copied from the pause sheet. Type or paste the code; the mode and option it encodes show as you type, and Play stays off until the code is valid. A code from another schema version still plays, with a note that the world may differ. Seeded games play like Infinity but are never saved (the player's own save for that mode is not touched) and never count toward the Profile statistics. Leaving a seeded world with solved zones asks first; it returns to the Seeded screen.
 
@@ -73,6 +73,23 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 `tests/scale.test.ts` plays 5,000 zones in each mode: solve bookkeeping averages well under 0.1 ms, the save stays near 65 KB, and reloading takes about 40 ms (the test prints these numbers on every run). Solved zones are generated in a Web Worker and the puzzle cache is bounded, so large worlds reload without freezing.
 
+## Themes
+
+Six themes ship, picked under **Theme** on the Profile screen:
+
+| Theme | Look | Fonts (interface / titles / board numbers) | Pieces |
+|---|---|---|---|
+| **Classic** (default) | Dark slate, gold accent, pastel pieces | Nunito / Fredoka / Nunito | flat, rounded |
+| **Paper** | Light, warm off-white, burnt-orange accent | Nunito / Fredoka / Nunito | flat, rounded |
+| **Neon** | Near-black, cyan accent, saturated pieces | Lexend / Orbitron / Lexend | glowing |
+| **Washi** | Indigo and cream, traditional Japanese colours | M PLUS Rounded 1c / Dela Gothic One / M PLUS Rounded 1c | flat, softer corners |
+| **Tetromino** | Retro block arcade, bright primaries | Lexend / Silkscreen / Silkscreen | bevelled, square |
+| **High contrast** | Black and white, yellow accent, colour-blind-safe pieces, 7:1 text | Atkinson Hyperlegible | outlined |
+
+One `Theme` object drives everything: the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name.
+
+To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
+
 ## Testing
 
 | Command | What it runs |
@@ -92,7 +109,7 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 One codebase in `src/` runs as the website, the Android app, and the iOS app later. The apps use [Capacitor](https://capacitorjs.com): the same Vite build runs inside the phone's system WebView, so the renderer, input and puzzle generator are shared line for line.
 
-Fonts are bundled with the app, so every platform looks the same and no font server is contacted: Nunito for the interface and the clue numbers, Fredoka for titles (Latin subset, from `@fontsource`; each theme lists its fonts, see `src/theme/fonts.ts`). The game waits up to 1.5 s for them before drawing, so clue numbers never appear in a fallback font first.
+Fonts are bundled with the app (Latin subset, from `@fontsource`; see `src/theme/fonts.ts`), so every platform looks the same and no font server is contacted. Each file is downloaded only when a theme uses it. The game waits up to 1.5 s for the current theme's fonts before drawing, so clue numbers never appear in a fallback font first.
 
 The few phone-only pieces sit behind a platform check and do nothing on the web:
 

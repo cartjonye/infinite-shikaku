@@ -16,6 +16,7 @@ import { channels, contrast, parseColour, shade, withAlpha } from '../src/theme/
 import { PIECE_COUNT, _unregisterTheme, themeProblems } from '../src/theme/registry';
 import { classic } from '../src/theme/themes/classic';
 import type { Theme } from '../src/theme/types';
+import { deleteStatistics, resetProgress } from '../src/profile';
 import { mem } from './helpers';
 
 const themes = allThemes();
@@ -142,6 +143,13 @@ describe('theme runtime', () => {
     saveThemeId(other.id);
     expect(mem.get('infinite-shikaku:theme')).toBe(other.id);
     expect(loadThemeId()).toBe(other.id);
+  });
+
+  it('keeps the theme through Delete statistics and Reset progress', () => {
+    saveThemeId('paper');
+    deleteStatistics();
+    resetProgress();
+    expect(loadThemeId()).toBe('paper');
   });
 
   it('turns a theme into CSS custom properties', () => {

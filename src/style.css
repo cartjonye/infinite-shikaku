@@ -502,6 +502,57 @@ body:not(.in-game) #board { filter: var(--menu-backdrop); }
 #menu-profile .stats-sizes { margin-top: 0; }
 #menu-profile .stats-sizes .muted { margin: 0; }
 .profile-danger { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+/* theme picker: every card previews its own theme (its colours arrive as --tc-* on the card) */
+.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 6px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--tc-line);
+  background: var(--tc-bg);
+  color: var(--tc-text);
+  transition: transform 0.12s;
+}
+.theme-card:active { transform: scale(0.97); }
+.theme-card[aria-checked='true'] { box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
+.theme-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tc-board { display: grid; grid-template-columns: repeat(3, 20px); grid-template-rows: repeat(3, 20px); gap: 3px; }
+.tc-cell, .tc-piece { border-radius: calc(var(--tc-radius) * 20px); }
+.tc-cell { background: var(--tc-cell); }
+.tc-clue, .tc-piece {
+  display: grid;
+  place-items: center;
+  font: var(--tc-weight) 12px var(--tc-numbers);
+  line-height: 1;
+}
+.tc-clue { background: var(--tc-clue); color: var(--tc-board-text); }
+.tc-piece { background: var(--c); color: var(--tc-ink); }
+.tc-a { grid-column: 1 / span 2; }
+.tc-b { grid-column: 3; grid-row: 1 / span 2; }
+.tc-c { grid-column: 3; grid-row: 3; }
+.theme-card[data-style='bevel'] .tc-piece { box-shadow: inset 2px 2px 0 rgb(255 255 255 / 0.45), inset -2px -2px 0 rgb(0 0 0 / 0.3); }
+.theme-card[data-style='glow'] .tc-piece { box-shadow: 0 0 9px var(--c); }
+.theme-card[data-style='outline'] .tc-piece { box-shadow: inset 0 0 0 2px var(--tc-ink); }
+.tc-name { font-family: var(--tc-display); font-weight: 600; font-size: 13px; line-height: 1.1; text-align: center; }
+.tc-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 800;
+  display: none;
+  place-items: center;
+}
+.theme-card[aria-checked='true'] .tc-check { display: grid; }
 .profile-danger button { width: 100%; }
 .style-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .style-line { font-size: 13.5px; font-weight: 600; color: var(--dim); line-height: 1.3; }

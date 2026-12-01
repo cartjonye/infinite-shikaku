@@ -19,7 +19,6 @@ import mplus800 from '@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-lati
 import dela from '@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2?url';
 import atkinson400 from '@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2?url';
 import atkinson700 from '@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2?url';
-import pixelify from '@fontsource-variable/pixelify-sans/files/pixelify-sans-latin-wght-normal.woff2?url';
 import silkscreen400 from '@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2?url';
 import silkscreen700 from '@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2?url';
 
@@ -40,7 +39,6 @@ export const ATKINSON: FontSpec[] = [
   { family: 'Atkinson Hyperlegible', url: atkinson400, weight: '400' },
   { family: 'Atkinson Hyperlegible', url: atkinson700, weight: '700' },
 ];
-export const PIXELIFY: FontSpec[] = [{ family: 'Pixelify Sans Variable', url: pixelify, weight: '400 700' }];
 export const SILKSCREEN: FontSpec[] = [
   { family: 'Silkscreen', url: silkscreen400, weight: '400' },
   { family: 'Silkscreen', url: silkscreen700, weight: '700' },

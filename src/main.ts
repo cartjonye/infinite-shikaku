@@ -74,7 +74,7 @@ import {
   type PlayStyle,
 } from './profile';
 import { World } from './world';
-import { onThemeChange } from './theme';
+import { allThemes, applyTheme, currentTheme, loadThemeFonts, onThemeChange, saveThemeId, type Theme } from './theme';
 import { ZoneCache } from './zones';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
@@ -1674,7 +1674,73 @@ function renderProfile() {
     (['infinity', 'timeattack', 'survival'] as PlayStyle[]).map((s) => [`${STYLE_NAMES[s]} ${p.byStyle[s].toLocaleString('en-US')}`, p.byStyle[s] ? 'gold' : 'dim']),
   );
   $('#profile-sizes').innerHTML = sizeTable(p.bySize);
+  renderThemePicker();
 }
+
+// ----- Theme picker (Profile): each card is a small preview drawn in its own theme -----
+/** The CSS variables a picker card needs to show a theme, independent of the theme in use. */
+function themeCardVars(t: Theme): string {
+  const b = t.board;
+  const v: Record<string, string> = {
+    '--tc-bg': t.ui.bg,
+    '--tc-text': t.ui.text,
+    '--tc-line': t.ui.line,
+    '--tc-cell': b.cell,
+    '--tc-clue': b.cellClue,
+    '--tc-board-text': b.text,
+    '--tc-ink': b.ink,
+    '--tc-radius': String(b.radius),
+    '--tc-weight': String(t.fonts.numbersWeight),
+    '--tc-display': t.fonts.display,
+    '--tc-numbers': t.fonts.numbers,
+  };
+  return Object.entries(v)
+    .map(([k, x]) => `${k}:${x}`)
+    .join(';');
+}
+function renderThemePicker() {
+  const active = currentTheme().id;
+  const piece = (cls: string, colour: string, n: number) => `<span class="tc-piece ${cls}" style="--c:${colour}">${n}</span>`;
+  $('#theme-picker').innerHTML = allThemes()
+    .map((t) => {
+      const p = t.board.pieces;
+      const board =
+        piece('tc-a', p[0], 2) +
+        piece('tc-b', p[3], 2) +
+        '<span class="tc-cell"></span><span class="tc-cell"></span>' +
+        piece('tc-c', p[2], 3) +
+        '<span class="tc-cell tc-clue">3</span><span class="tc-cell"></span><span class="tc-cell"></span>';
+      const on = t.id === active;
+      return `<button class="theme-card" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-theme-id="${esc(t.id)}" data-style="${esc(t.board.pieceStyle)}" style="${esc(themeCardVars(t))}">
+        <span class="tc-board" aria-hidden="true">${board}</span>
+        <span class="tc-name">${esc(t.name)}</span>
+        <span class="tc-check" aria-hidden="true">✓</span>
+      </button>`;
+    })
+    .join('');
+  // the previews are only true to life in their own fonts (each is a small file)
+  for (const t of allThemes()) void loadThemeFonts(t);
+}
+function chooseTheme(id: string) {
+  if (id === currentTheme().id) return;
+  applyTheme(id);
+  saveThemeId(id);
+  renderThemePicker();
+  $<HTMLElement>(`#theme-picker [data-theme-id="${CSS.escape(id)}"]`)?.focus();
+}
+$('#theme-picker').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('.theme-card');
+  if (b?.dataset.themeId) chooseTheme(b.dataset.themeId);
+});
+// a radio group: arrow keys move the choice
+$('#theme-picker').addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const ids = allThemes().map((t) => t.id);
+  const i = ids.indexOf(currentTheme().id);
+  chooseTheme(ids[(i + step + ids.length) % ids.length]);
+});
 $('#btn-profile').addEventListener('click', showProfile);
 $('#btn-profile-back').addEventListener('click', showHome);
 $('#btn-delete-stats').addEventListener('click', async () => {
