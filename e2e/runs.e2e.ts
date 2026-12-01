@@ -1,7 +1,31 @@
-import { expect, test } from '@playwright/test';
-import { boot, currentLevel, failOnPageErrors, game, hook, solveZone, storage } from './game';
+import { expect, test, type Page } from '@playwright/test';
+import { boot, currentLevel, drawRect, failOnPageErrors, game, hook, puzzle, solveZone, storage, tapCell } from './game';
 
 failOnPageErrors();
+
+/**
+ * Solve a Singles level and measure, inside the page, the time from the solve to the
+ * next level becoming current (frame-accurate, unaffected by test polling).
+ */
+async function msUntilNextLevel(page: Page, key: string): Promise<number> {
+  const { solution } = await puzzle(page, key);
+  const place = async (q: (typeof solution)[number]) => (q.w * q.h === 1 ? tapCell(page, key, q.r, q.c) : drawRect(page, key, q));
+  for (const q of solution.slice(0, -1)) await place(q);
+  await page.evaluate((k) => {
+    const g = (window as any).__shikaku;
+    (window as any).__next = new Promise<number>((resolve) => {
+      let solvedAt = 0;
+      const tick = () => {
+        if (!solvedAt && g.save.solved.includes(k)) solvedAt = performance.now();
+        if (solvedAt && g.current !== k) return resolve(performance.now() - solvedAt);
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }, key);
+  await place(solution[solution.length - 1]);
+  return page.evaluate(() => (window as any).__next as Promise<number>);
+}
 
 test('Time Attack: a run counts area, ends on time and keeps the best', async ({ page }) => {
   await boot(page);
@@ -19,7 +43,8 @@ test('Time Attack: a run counts area, ends on time and keeps the best', async ({
   await game(page, (g) => g.skipCountdown());
 
   const key = await currentLevel(page);
-  await solveZone(page, key);
+  // the next level arrives four times faster than in Infinity (150 ms pause instead of 600 ms)
+  expect(await msUntilNextLevel(page, key)).toBeLessThan(450);
   await expect.poll(() => game(page, (g) => g.run.zones)).toBe(1);
   expect(await game(page, (g) => g.run.area)).toBe(36);
 

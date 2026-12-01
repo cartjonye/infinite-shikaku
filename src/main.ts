@@ -76,6 +76,7 @@ import {
 import { World } from './world';
 import { allThemes, applyTheme, currentTheme, loadThemeFonts, onThemeChange, saveThemeId, type Theme } from './theme';
 import { ZoneCache } from './zones';
+import { pacing } from './pacing';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
 const MODE_ROWS: { family: 'singles' | 'world'; label: string; modes: ModeId[] }[] = [
@@ -177,9 +178,9 @@ function nextCamStep() {
   camAnim = st ? { from: { ...cam }, to: st.to, t0: performance.now(), dur: st.dur, hold: st.hold ?? 0 } : null;
 }
 /** Pan to a zone, keeping the player's zoom. */
-function flyTo(z: Zone) {
+function flyTo(z: Zone, dur = 650) {
   const [x, y] = zoneCenter(z);
-  playCam([{ to: { x, y: y + 18 / cam.zoom, zoom: cam.zoom }, dur: 650 }]);
+  playCam([{ to: { x, y: y + 18 / cam.zoom, zoom: cam.zoom }, dur }]);
 }
 /** Zoom by a factor around the screen centre. */
 function zoomBy(f: number) {
@@ -556,7 +557,8 @@ function doContinue() {
   if (!target) return;
   zones.request(target, true);
   lastInteracted = target;
-  flyTo(target);
+  // quicker in Time Attack and Survival (see pacing.ts)
+  flyTo(target, pacing(!!run).glide);
 }
 
 function goHome() {
@@ -1035,7 +1037,8 @@ function nextSingle(newlyOpen: Zone[]) {
   const next = newlyOpen[0];
   if (!isSingles(L) || !next) return;
   zones.request(next, true);
-  const SLIDE_MS = 750;
+  // Time Attack and Survival move on four times faster than Infinity (see pacing.ts)
+  const { pause, slide: SLIDE_MS } = pacing(!!run);
   window.setTimeout(() => {
     if (layout !== L || !inGame) return;
     // a plain slide: the camera glides straight to the next level while the finished one
@@ -1049,7 +1052,7 @@ function nextSingle(newlyOpen: Zone[]) {
       L.endSlide();
       dirty = true;
     }, SLIDE_MS + 50);
-  }, 600);
+  }, pause);
 }
 
 async function startSession(d: SaveData, o: { seeded?: boolean } = {}) {
