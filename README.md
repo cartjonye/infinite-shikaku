@@ -90,6 +90,8 @@ Six themes ship, picked under **Theme** on the Profile screen:
 
 One `Theme` object drives everything: the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name. The brand follows too: the logo and the loading mark take the theme's art colours, corner radius and piece style (square blocks in Tetromino, a glow in Neon), the browser-tab icon is redrawn in the theme, and the next launch's loading screen already shows it. The installed Android app icon is a fixed image.
 
+Theme fonts differ a lot in width, so text never relies on a font's size to fit: single-line titles, mode names and the HUD wordmark shrink to fit their space (`src/fit.ts`; the wordmark may take two lines), clue numbers on the board are sized to stay within their cell, and below 340 px wide the HUD moves the timer to a second row.
+
 To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
 
 ## Testing

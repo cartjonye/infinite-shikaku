@@ -75,12 +75,32 @@ html, body {
   cursor: crosshair;
 }
 button { font: inherit; color: inherit; cursor: pointer; }
+/*
+ * Single-line display text. src/fit.ts shrinks it to fit (theme fonts differ a lot in
+ * width); "…" is only the last resort. overflow-x: clip keeps ascenders and descenders.
+ */
+.hm-word, .hm-style, .style-title, .style-name, .mode-tile-name, .banner-title, .countdown-num, .results-score, .tc-name {
+  white-space: nowrap;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+}
+/* the HUD wordmark may take two lines when shrinking alone is not enough */
+.hm-word.fit-wrap { white-space: normal; }
+.menu-title { min-width: 0; }
+.countdown-num { max-width: calc(100vw - 32px); }
 
 .hud-top {
   position: fixed;
   top: 0; left: 0; right: 0;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  /*
+   * The timer stays centred while there is room. The buttons never squeeze below their
+   * natural width (they would slide under the timer); the wordmark gives way instead
+   * and src/fit.ts shrinks it to fit.
+   */
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 8px;
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
@@ -244,6 +264,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stat-k { font-size: 14px; font-weight: 600; color: var(--dim); }
 .stat-v { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
 
+/*
+ * Very narrow phones (about 320 px): three columns leave the wordmark too little room
+ * in a run, where the pills and timer are wider. The wordmark and the buttons share
+ * the first row, and the pills and timer centre on a second row.
+ */
+@media (max-width: 340px) {
+  .hud-top { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: 'mode actions' 'zone zone'; row-gap: 4px; }
+  .hud-mode { grid-area: mode; }
+  .zone-info { grid-area: zone; }
+  .actions { grid-area: actions; }
+}
 @media (max-width: 420px) {
   .hm-word { font-size: 14px; }
   .hm-style { font-size: 9.5px; }

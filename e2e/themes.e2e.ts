@@ -95,3 +95,41 @@ test('the brand follows the theme: logo, tab icon and the next loading screen', 
   expect(loading).toEqual({ rx: ['0'], art1: '#3fb6ff', bg: 'rgb(14, 15, 26)' });
   await boot(page);
 });
+
+/** Every fitted text on screen fits its box (src/fit.ts); returns the ones that do not. */
+const overflowing = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.hm-word, .hm-style, .menu-title, .style-title, .style-name, .mode-tile-name, .tc-name')]
+      .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 0.5)
+      .map((e) => `${e.className}: ${e.textContent} (${e.scrollWidth} > ${e.clientWidth})`),
+  );
+
+test.describe('text fits in the widest theme font (Tetromino)', () => {
+  for (const width of [412, 320]) {
+    test(`at ${width} px wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await boot(page);
+      await openProfile(page);
+      await pick(page, 'tetromino').click();
+      expect(await overflowing(page)).toEqual([]);
+      await page.locator('#btn-profile-back').click();
+      expect(await overflowing(page)).toEqual([]);
+
+      // the case from the bug report: Classic Medium in the HUD
+      await newClassic(page, 'medium');
+      await passFirstTimeGuides(page);
+      await currentLevel(page);
+      await expect.poll(() => overflowing(page)).toEqual([]);
+      const box = (sel: string) => page.locator(sel).boundingBox();
+      const [word, timer, actions] = [await box('.hm-word'), await box('#timer'), await box('.actions')];
+      if (width > 340) {
+        // one row: wordmark, timer and buttons side by side, never overlapping
+        expect(word!.x + word!.width).toBeLessThanOrEqual(timer!.x);
+        expect(timer!.x + timer!.width).toBeLessThanOrEqual(actions!.x);
+      } else {
+        // very narrow: the timer moves to a second row, below the wordmark and buttons
+        expect(timer!.y).toBeGreaterThanOrEqual(Math.max(word!.y + word!.height, actions!.y + actions!.height) - 1);
+      }
+    });
+  }
+});

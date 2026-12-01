@@ -4,7 +4,7 @@ import { World, sideScore, type SideState } from './world';
 import { rectContains, type Puzzle, type Rect } from './types';
 import { hashInts } from './rng';
 import { SIDES, diagonalZones, edgeNeighbours, sharedSpan, type Side, type Zone } from './layouts';
-import { currentTheme } from './theme';
+import { currentTheme, onThemeChange } from './theme';
 import { shade, withAlpha } from './theme/colour';
 import type { PieceStyle } from './theme/types';
 
@@ -39,8 +39,31 @@ export class Renderer {
   w = 0;
   h = 0;
   dpr = 1;
+  /** Width of a text at 1 px in the theme's numbers font; cleared when the theme or a font changes. */
+  private widths = new Map<string, number>();
+
   constructor(public canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
+    onThemeChange(() => this.widths.clear());
+    document.fonts?.addEventListener?.('loadingdone', () => this.widths.clear());
+  }
+
+  /**
+   * The font size, at most `fs`, at which `text` fits in `maxW` pixels. Theme fonts
+   * differ a lot in width (Silkscreen's "10" is far wider than Nunito's), so numbers
+   * shrink instead of touching their cell's edges. Widths are measured once per text.
+   */
+  private fitSize(text: string, fs: number, maxW: number): number {
+    let w = this.widths.get(text);
+    if (w === undefined) {
+      const c = this.ctx;
+      c.save();
+      c.font = numFont(100);
+      w = c.measureText(text).width / 100;
+      c.restore();
+      this.widths.set(text, w);
+    }
+    return w > 0 ? Math.min(fs, maxW / w) : fs;
   }
 
   resize() {
@@ -276,7 +299,8 @@ export class Renderer {
         for (const q of p.clues) {
           const owned = solved || shown.some((o) => rectContains(o, q.r, q.c));
           const [px, py] = this.toScreen(cam, z.x0 + q.c + 0.5, z.y0 + q.r + 0.5);
-          const fs = s * (q.v >= 10 ? 0.46 : 0.55);
+          // at most 74 % of the cell wide, whatever the font
+          const fs = this.fitSize(String(q.v), s * (q.v >= 10 ? 0.46 : 0.55), s * 0.74);
           c.font = numFont(fs);
           if (solved) c.fillStyle = B.solvedInk;
           else c.fillStyle = owned ? B.ink : B.text;
@@ -406,13 +430,14 @@ export class Renderer {
       if (st.needsDiag) this.diagPips(world, z, side, vertical, edge, whole, lw, gold, dim);
     }
     if (!best) return;
-    const fs = Math.max(11, lockSize * 0.42);
+    const label = best.needsDiag ? `${best.solved}/${best.total} + ${best.diagSolved ? '◆' : '◇'}` : `${best.solved}/${best.total}`;
+    const fs = this.fitSize(label, Math.max(11, lockSize * 0.42), whole.w * 0.9);
     c.font = numFont(fs);
     c.fillStyle = gold;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(
-      best.needsDiag ? `${best.solved}/${best.total} + ${best.diagSolved ? '◆' : '◇'}` : `${best.solved}/${best.total}`,
+      label,
       whole.x + whole.w / 2,
       whole.y + whole.h / 2 + lockSize * 0.8,
     );

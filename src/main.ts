@@ -77,6 +77,7 @@ import { World } from './world';
 import { allThemes, applyTheme, currentTheme, loadThemeFonts, onThemeChange, saveThemeId, type Theme } from './theme';
 import { ZoneCache } from './zones';
 import { pacing } from './pacing';
+import { scheduleFit } from './fit';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
 const MODE_ROWS: { family: 'singles' | 'world'; label: string; modes: ModeId[] }[] = [
@@ -118,6 +119,7 @@ let zones = new ZoneCache(save.seed, layout, () => (dirty = true));
 onThemeChange(() => {
   dirty = true;
   refreshArt();
+  scheduleFit();
 });
 
 const MIN_ZOOM = 3;
@@ -531,6 +533,7 @@ function showBanner(title: string, sub: string) {
   bannerEl.classList.remove('show');
   void bannerEl.offsetWidth; // restart the animation
   bannerEl.classList.add('show');
+  scheduleFit();
   window.clearTimeout(bannerTimer);
   bannerTimer = window.setTimeout(() => bannerEl.classList.remove('show'), 3200);
 }
@@ -850,6 +853,7 @@ function renderHudMode(mode: ModeId, opts: ModeOptions, style?: PlayStyle | 'see
     }</span>`;
   const label = style === 'seeded' ? 'Seeded' : style && style !== 'infinity' ? STYLE_NAMES[style] : '';
   $('#hud-mode').innerHTML = `${label ? `<div class="hm-style">${label}</div>` : ''}<div class="hm-word">${word}</div>`;
+  scheduleFit();
 }
 
 function modePills(mode: ModeId, opts: ModeOptions = {}): (string | [string, string])[] {
@@ -1155,6 +1159,7 @@ function startCountdown(sub: string) {
       return;
     }
     num.textContent = n > 0 ? String(n) : 'Go!';
+    scheduleFit();
     num.classList.remove('tick');
     void num.offsetWidth;
     num.classList.add('tick');
@@ -1314,6 +1319,7 @@ function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof g
         .join('')}</tbody></table>`
     : '<p class="muted">No Shikaku cleared this time. Go again?</p>';
   resultsModal.hidden = false;
+  scheduleFit();
 }
 
 $('#btn-run-resume').addEventListener('click', closeModals);
@@ -1374,6 +1380,7 @@ function showScreen(id: string) {
   for (const s of MENU_SCREENS) $(s).hidden = s !== id;
   menuStatus('');
   menuEl.scrollTop = 0;
+  scheduleFit();
 }
 function menuStatus(msg: string) {
   $('#menu-status').textContent = msg;
@@ -1435,6 +1442,7 @@ function renderModeCards(container: HTMLElement, opts: { selected?: ModeId; save
       )
       .join('')}</div></div>`,
   ).join('');
+  scheduleFit();
 }
 
 // ----- Infinity: cards open a mode sheet with Continue / New -----
@@ -1460,6 +1468,7 @@ function openModeSheet(m: ModeId) {
   $('#mode-sheet-desc').textContent = MODE_DESCRIPTIONS[m];
   renderSheet();
   modeSheet.hidden = false;
+  scheduleFit();
 }
 /** Save pills, Continue / delete / New and the option picker, for the selected option. */
 function renderSheet() {
@@ -1734,6 +1743,7 @@ function renderThemePicker() {
     .join('');
   // the previews are only true to life in their own fonts (each is a small file)
   for (const t of allThemes()) void loadThemeFonts(t);
+  scheduleFit();
 }
 function chooseTheme(id: string) {
   if (id === currentTheme().id) return;
@@ -1879,7 +1889,10 @@ function frame(now: number) {
 function onResize() {
   renderer.resize();
   dirty = true;
+  scheduleFit();
 }
+// a font arriving changes text widths: fit again
+document.fonts?.addEventListener?.('loadingdone', scheduleFit);
 window.addEventListener('resize', onResize);
 onResize();
 
