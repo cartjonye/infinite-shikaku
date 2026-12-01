@@ -6,8 +6,11 @@
 import './style.css';
 import { brandArt } from './art';
 import { initKv } from './kv';
-import { applyTheme, loadThemeFonts, loadThemeId } from './theme';
+import { applyTheme, bootThemeId, loadThemeFonts, loadThemeId } from './theme';
 
+// the loading mark in the last theme used (its colours were already set by index.html)
+const remembered = bootThemeId();
+if (remembered) applyTheme(remembered);
 const art = document.querySelector('#boot .boot-art');
 if (art) art.innerHTML = brandArt();
 

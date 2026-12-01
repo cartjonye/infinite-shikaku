@@ -811,15 +811,16 @@ body.in-run .confirm-modal, .confirm-modal { background: rgb(var(--scrim-rgb) / 
 .mode-tile-hook { font-size: 12.5px; color: var(--text-mute); margin-top: 2px; line-height: 1.3; }
 .mode-tile .saved-dot { position: absolute; top: 10px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.18); }
 
-.ma-a { fill: var(--art-1); }
-.ma-b { fill: var(--art-2); }
-.ma-c { fill: var(--art-3); }
-/* the five theme art colours, for SVG shapes */
-.art-1 { fill: var(--art-1); }
-.art-2 { fill: var(--art-2); }
-.art-3 { fill: var(--art-3); }
-.art-4 { fill: var(--art-4); }
-.art-5 { fill: var(--art-5); }
+/* art colours (color mirrors fill, so a glow can use currentColor) */
+.ma-a, .art-1 { fill: var(--art-1); color: var(--art-1); }
+.ma-b, .art-2 { fill: var(--art-2); color: var(--art-2); }
+.ma-c, .art-3 { fill: var(--art-3); color: var(--art-3); }
+.art-4 { fill: var(--art-4); color: var(--art-4); }
+.art-5 { fill: var(--art-5); color: var(--art-5); }
+/* the art echoes the board's piece style (data-piece-style on <html>, set by src/theme) */
+[data-piece-style='glow'] :is(.ma-a, .ma-b, .ma-c, .art-1, .art-2, .art-3, .art-4, .art-5) { filter: drop-shadow(0 0 2px currentColor); }
+[data-piece-style='bevel'] :is(.ma-a, .ma-b, .ma-c, .art-1, .art-2, .art-3, .art-4, .art-5) { filter: drop-shadow(1px 1px 0 rgb(0 0 0 / 0.45)); }
+[data-piece-style='outline'] :is(.ma-a, .ma-b, .ma-c, .art-1, .art-2, .art-3, .art-4, .art-5) { stroke: var(--board-ink); stroke-width: 1.2; }
 /* mode-card timelines are generated in art.ts; these only set shapes and colours */
 .ma-pop { transform-box: fill-box; transform-origin: center; }
 .ma-lv { fill: var(--dim); font-size: 8.5px; font-weight: 800; text-anchor: middle; }

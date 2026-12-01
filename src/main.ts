@@ -114,8 +114,11 @@ let save: SaveData = { ...freshSave('journey'), seed: 20261116 };
 let world = new World(layout, save);
 let dirty = true;
 let zones = new ZoneCache(save.seed, layout, () => (dirty = true));
-// a new theme repaints the board at once
-onThemeChange(() => (dirty = true));
+// a new theme repaints the board and redraws the art (corner radius comes from the theme)
+onThemeChange(() => {
+  dirty = true;
+  refreshArt();
+});
 
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 140;
@@ -1678,6 +1681,14 @@ function renderProfile() {
   );
   $('#profile-sizes').innerHTML = sizeTable(p.bySize);
   renderThemePicker();
+}
+
+/** Redraw the art on screen in the current theme: the logo, the open mode sheet, the mode cards. */
+function refreshArt() {
+  $('#menu-logo').innerHTML = brandArt();
+  if (!modeSheet.hidden) $('#mode-sheet-art').innerHTML = modeArt(sheetMode);
+  if (menuStyle === 'infinity') renderInfinity();
+  else if (menuStyle) renderRunPanel();
 }
 
 // ----- Theme picker (Profile): each card is a small preview drawn in its own theme -----

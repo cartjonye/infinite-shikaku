@@ -3,6 +3,13 @@
  * the controls card, the How to play demo and the mode cards.
  */
 import type { ModeId } from './layouts';
+import { currentTheme } from './theme';
+
+/**
+ * A corner radius, scaled to the theme's: Classic's board radius (0.16 of a cell) is
+ * the reference, so square themes get square art and softer themes rounder art.
+ */
+const rx = (n: number) => +((n * currentTheme().board.radius) / 0.16).toFixed(2);
 
 const VIEW = 'viewBox="0 0 120 90" aria-hidden="true"';
 
@@ -11,7 +18,7 @@ function cells(cols: number, rows: number, x0: number, y0: number, size: number,
   let out = '';
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++)
-      out += `<rect x="${x0 + c * (size + gap)}" y="${y0 + r * (size + gap)}" width="${size}" height="${size}" rx="${Math.max(2, size / 5)}" class="${cls}"/>`;
+      out += `<rect x="${x0 + c * (size + gap)}" y="${y0 + r * (size + gap)}" width="${size}" height="${size}" rx="${rx(Math.max(2, size / 5))}" class="${cls}"/>`;
   if (num)
     out += `<text x="${x0 + num[0] * (size + gap) + size / 2}" y="${y0 + num[1] * (size + gap) + size / 2 + size * 0.25}" class="cc-num" style="font-size:${size * 0.65}px">${num[2]}</text>`;
   return out;
@@ -26,13 +33,13 @@ export type ControlKind = 'draw' | 'tap' | 'pan' | 'zoom';
 export function controlArt(kind: ControlKind, touch: boolean): string {
   if (kind === 'draw') {
     const pointer = touch ? finger('cc-draw-move', 34, 21) : cursor('cc-draw-move', 32, 18);
-    return `<svg ${VIEW}>${cells(3, 3, 24, 11, 20, 4, [0, 0, '4'])}<rect x="24" y="11" width="44" height="44" rx="5" class="cc-rect cc-draw-grow"/>${pointer}</svg>`;
+    return `<svg ${VIEW}>${cells(3, 3, 24, 11, 20, 4, [0, 0, '4'])}<rect x="24" y="11" width="44" height="44" rx="${rx(5)}" class="cc-rect cc-draw-grow"/>${pointer}</svg>`;
   }
   if (kind === 'tap') {
     const x = 34;
     const y = 21;
     const pointer = touch ? finger('cc-tap-move', x, y) : cursor('cc-tap-move', x - 2, y - 3);
-    return `<svg ${VIEW}>${cells(3, 3, 24, 11, 20, 4)}<rect x="24" y="11" width="44" height="44" rx="5" class="cc-rect cc-tap-rect"/><text x="34" y="26" class="cc-num">4</text><circle cx="${x}" cy="${y}" r="12" class="cc-ripple"/>${pointer}</svg>`;
+    return `<svg ${VIEW}>${cells(3, 3, 24, 11, 20, 4)}<rect x="24" y="11" width="44" height="44" rx="${rx(5)}" class="cc-rect cc-tap-rect"/><text x="34" y="26" class="cc-num">4</text><circle cx="${x}" cy="${y}" r="12" class="cc-ripple"/>${pointer}</svg>`;
   }
   if (kind === 'pan') {
     const pointers = touch ? finger('cc-pan-move', 50, 46) + finger('cc-pan-move', 72, 46) : cursor('cc-pan-move', 56, 40);
@@ -53,7 +60,7 @@ export function guideArt(touch: boolean): string {
   const at = (c: number, r: number) => [x0 + c * (size + gap) + size / 2, y0 + r * (size + gap) + size / 2];
   const [sx, sy] = at(0, 0);
   const pointer = touch ? finger('ga-move', sx, sy) : cursor('ga-move', sx - 2, sy - 3);
-  return `<svg ${VIEW} class="guide-svg">${cells(4, 4, x0, y0, size, gap, [0, 0, '6'])}${cells(1, 1, x0 + 3 * (size + gap), y0 + 3 * (size + gap), size, gap, [0, 0, '2'], 'cc-cell ga-dim')}<rect x="${x0}" y="${y0}" width="${3 * size + 2 * gap}" height="${2 * size + gap}" rx="4" class="cc-rect ga-grow"/>${pointer}</svg>`;
+  return `<svg ${VIEW} class="guide-svg">${cells(4, 4, x0, y0, size, gap, [0, 0, '6'])}${cells(1, 1, x0 + 3 * (size + gap), y0 + 3 * (size + gap), size, gap, [0, 0, '2'], 'cc-cell ga-dim')}<rect x="${x0}" y="${y0}" width="${3 * size + 2 * gap}" height="${2 * size + gap}" rx="${rx(4)}" class="cc-rect ga-grow"/>${pointer}</svg>`;
 }
 
 /**
@@ -126,7 +133,7 @@ function growArt(id: string, withSteps: boolean): string {
       ? parts[n]
           .map(
             ([c, r, w, h], j) =>
-              `<rect x="${x0 + c * step}" y="${y0 + r * step}" width="${w * step - gap}" height="${h * step - gap}" rx="2.5" class="${fills[j]} ma-pop ma-anim" ${tl.show(t0 + PIECE_AT(j), t0 + BEAT, ON, OFF)}/>`,
+              `<rect x="${x0 + c * step}" y="${y0 + r * step}" width="${w * step - gap}" height="${h * step - gap}" rx="${rx(2.5)}" class="${fills[j]} ma-pop ma-anim" ${tl.show(t0 + PIECE_AT(j), t0 + BEAT, ON, OFF)}/>`,
           )
           .join('')
       : '';
@@ -186,7 +193,7 @@ export function modeArt(mode: ModeId): string {
       `<g transform="translate(${x} 0)">${cells(3, 3, 0, 18, 16, 3)}${
         filled
           ? pieces
-              .map(([px, py, w, h, cls], j) => `<rect x="${px}" y="${py}" width="${w}" height="${h}" rx="3" class="${cls} ma-pop ma-anim" ${tl.show(PIECE_AT(j), BEAT, ON, OFF)}/>`)
+              .map(([px, py, w, h, cls], j) => `<rect x="${px}" y="${py}" width="${w}" height="${h}" rx="${rx(3)}" class="${cls} ma-pop ma-anim" ${tl.show(PIECE_AT(j), BEAT, ON, OFF)}/>`)
               .join('')
           : ''
       }</g>`;
@@ -254,7 +261,7 @@ export function modeArt(mode: ModeId): string {
       // a solid tile that simply fades in where it belongs
       const at = start.get(c)!;
       const style = tl.anim([[0, 'opacity:0'], [at, 'opacity:0'], [at + fadeOf(c), 'opacity:1'], [FADE_AT, 'opacity:1'], [C, 'opacity:0']], SOFT);
-      return `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.w}" rx="2" data-ring="${c.ring}" data-at="${at.toFixed(3)}" data-done="${doneAt(c).toFixed(3)}" class="ma-anim ${c.col}" ${style}/>`;
+      return `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.w}" rx="${rx(2)}" data-ring="${c.ring}" data-at="${at.toFixed(3)}" data-done="${doneAt(c).toFixed(3)}" class="ma-anim ${c.col}" ${style}/>`;
     };
     const cells = [...core, ...r1, ...r2].map(cell).join('');
     return `<svg ${VIEW}>${tl.style()}${cells}</svg>`;
@@ -275,7 +282,7 @@ export function modeArt(mode: ModeId): string {
   const order = [...tiles].sort((a, b) => a[2] - b[2]); // stable: same-size tiles keep their order
   const body = order
     .map(([c, r, k, cls], i) => {
-      const geo = `x="${X0 + c * U}" y="${Y0 + r * U}" width="${k * U - GAP}" height="${k * U - GAP}" rx="3"`;
+      const geo = `x="${X0 + c * U}" y="${Y0 + r * U}" width="${k * U - GAP}" height="${k * U - GAP}" rx="${rx(3)}"`;
       return `<rect ${geo} class="ma-tile"/><rect ${geo} data-cell="${c},${r},${k}" class="${cls} ma-anim" ${tl.show(0.5 + 0.6 * i, end - 0.6, 'opacity:1', 'opacity:0', 0.25, 0.5)}/>`;
     })
     .join('');

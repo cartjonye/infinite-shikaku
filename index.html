@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#12141c" />
     <meta name="description" content="Explore a Shikaku world that never ends." />
     <title>Infinite Shikaku</title>
+    <!-- replaced by a themed SVG mark once the game starts (src/theme) -->
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <!-- first paint: the colours of the player's theme (saved by src/theme), before the stylesheet and the game arrive -->
@@ -18,6 +19,8 @@
           r.setProperty('--boot-text', t.text);
           r.setProperty('--boot-dim', t.dim);
           r.colorScheme = t.scheme;
+          (t.art || []).forEach(function (c, i) { r.setProperty('--art-' + (i + 1), c); });
+          if (t.pieceStyle) document.documentElement.setAttribute('data-piece-style', t.pieceStyle);
           document.querySelector('meta[name="theme-color"]').setAttribute('content', t.bg);
         }
       } catch (e) {}

@@ -88,7 +88,7 @@ Six themes ship, picked under **Theme** on the Profile screen:
 | **Tetromino** | Retro block arcade, bright primaries | Lexend / Silkscreen / Silkscreen | bevelled, square |
 | **High contrast** | Black and white, yellow accent, colour-blind-safe pieces, 7:1 text | Atkinson Hyperlegible | outlined |
 
-One `Theme` object drives everything: the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name.
+One `Theme` object drives everything: the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name. The brand follows too: the logo and the loading mark take the theme's art colours, corner radius and piece style (square blocks in Tetromino, a glow in Neon), the browser-tab icon is redrawn in the theme, and the next launch's loading screen already shows it. The installed Android app icon is a fixed image.
 
 To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
 

@@ -4,7 +4,9 @@ import {
   DEFAULT_THEME,
   allThemes,
   applyTheme,
+  bootThemeId,
   currentTheme,
+  faviconSvg,
   getTheme,
   loadThemeId,
   onThemeChange,
@@ -168,8 +170,9 @@ describe('theme runtime', () => {
   it('applies a theme to the page, remembers boot colours and tells listeners', () => {
     const props: Record<string, string> = {};
     const meta = { content: '', setAttribute: (_: string, v: string) => (meta.content = v) };
+    const icon = { href: '', setAttribute: (_: string, v: string) => (icon.href = v) };
     const root = { style: { setProperty: (k: string, v: string) => (props[k] = v), colorScheme: '' }, dataset: {} as Record<string, string> };
-    vi.stubGlobal('document', { documentElement: root, querySelector: () => meta });
+    vi.stubGlobal('document', { documentElement: root, querySelector: (sel: string) => (sel.startsWith('link') ? icon : meta) });
     const seen: string[] = [];
     const stop = onThemeChange((t) => seen.push(t.id));
     const last = themes[themes.length - 1];
@@ -179,11 +182,44 @@ describe('theme runtime', () => {
     expect(root.style.colorScheme).toBe(last.dark ? 'dark' : 'light');
     expect(props['--bg']).toBe(last.ui.bg);
     expect(meta.content).toBe(last.ui.bg);
-    expect(JSON.parse(mem.get(BOOT_KEY)!)).toMatchObject({ bg: last.ui.bg, text: last.ui.text });
+    expect(root.dataset.pieceStyle).toBe(last.board.pieceStyle);
+    expect(props['--board-ink']).toBe(last.board.ink);
+    expect(decodeURIComponent(icon.href)).toBe(`data:image/svg+xml,${faviconSvg(last)}`);
+    // the loading screen's record: enough to paint it, and the logo, before any script runs
+    expect(JSON.parse(mem.get(BOOT_KEY)!)).toEqual({
+      id: last.id,
+      bg: last.ui.bg,
+      text: last.ui.text,
+      dim: last.ui.dim,
+      art: last.art,
+      pieceStyle: last.board.pieceStyle,
+      scheme: last.dark ? 'dark' : 'light',
+    });
+    expect(bootThemeId()).toBe(last.id);
     expect(applyTheme('nope').id).toBe('classic'); // unknown: the default
     stop();
     applyTheme(last.id);
     expect(seen).toEqual([last.id, 'classic']);
+  });
+});
+
+describe('brand mark', () => {
+  it('the tab icon uses the theme background, art colours and corner radius', () => {
+    for (const t of themes) {
+      const svg = faviconSvg(t);
+      expect(svg).toContain(`fill="${t.ui.bg}"`);
+      for (const c of t.art.slice(0, 3)) expect(svg).toContain(`fill="${c}"`);
+    }
+    expect(faviconSvg(getTheme('classic')!)).toContain('rx="4"');
+    expect(faviconSvg(getTheme('tetromino')!)).not.toMatch(/rx="[1-9]/);
+  });
+
+  it('remembers no boot theme when the record is missing, unreadable or unknown', () => {
+    expect(bootThemeId()).toBeNull();
+    mem.set(BOOT_KEY, '{nope');
+    expect(bootThemeId()).toBeNull();
+    mem.set(BOOT_KEY, JSON.stringify({ id: 'gone-theme' }));
+    expect(bootThemeId()).toBeNull();
   });
 });
 

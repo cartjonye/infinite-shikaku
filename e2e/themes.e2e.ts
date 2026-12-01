@@ -67,3 +67,31 @@ for (const id of ['neon', 'tetromino']) {
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(id);
   });
 }
+
+test('the brand follows the theme: logo, tab icon and the next loading screen', async ({ page }) => {
+  await boot(page);
+  await openProfile(page);
+  const rx = () => page.evaluate(() => [...new Set([...document.querySelectorAll('#menu-logo rect')].map((r) => r.getAttribute('rx')))]);
+  expect(await rx()).toEqual(['2', '2.5']); // Classic: rounded
+  await pick(page, 'tetromino').click();
+  expect(await rx()).toEqual(['0']); // square blocks, at once
+  expect(await page.evaluate(() => document.documentElement.dataset.pieceStyle)).toBe('bevel');
+  const icon = await page.evaluate(() => decodeURIComponent(document.querySelector('link[rel="icon"]')!.getAttribute('href')!));
+  expect(icon).toContain('data:image/svg+xml');
+  expect(icon).toContain('fill="#0e0f1a"');
+
+  // hold the next launch on its loading screen by delaying the game script
+  await page.route('**/assets/main-*.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.reload();
+  await page.waitForSelector('#boot .boot-art svg');
+  const loading = await page.evaluate(() => ({
+    rx: [...new Set([...document.querySelectorAll('#boot .boot-art rect')].map((r) => r.getAttribute('rx')))],
+    art1: getComputedStyle(document.documentElement).getPropertyValue('--art-1').trim(),
+    bg: getComputedStyle(document.getElementById('boot')!).backgroundColor,
+  }));
+  expect(loading).toEqual({ rx: ['0'], art1: '#3fb6ff', bg: 'rgb(14, 15, 26)' });
+  await boot(page);
+});
