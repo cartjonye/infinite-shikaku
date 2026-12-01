@@ -6,6 +6,9 @@
   --dim: #9aa0b4;
   --accent: #ffcf6e;
   --danger: #ff8a7a;
+  /* bundled in src/fonts.css: Nunito for the interface, Fredoka for titles */
+  --font-ui: "Nunito Variable", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fredoka Variable", "Nunito Variable", ui-rounded, system-ui, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -16,7 +19,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-ui);
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
@@ -48,7 +51,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hud-top > * { pointer-events: auto; }
 .hud-mode { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
 .hm-style { font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin-bottom: 2px; }
-.hm-word { font-size: 17px; font-weight: 900; letter-spacing: 0.01em; color: var(--text); white-space: nowrap; }
+.hm-word { font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: 0.01em; color: var(--text); white-space: nowrap; }
 .hm-gold { color: var(--accent); }
 /* Mosaic: every letter its own colour, like a patchwork */
 .mz0 { color: #9fc7f0; }
@@ -59,10 +62,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .zone-info { text-align: center; }
 #zone-label { font-size: 13px; color: var(--dim); white-space: nowrap; }
 #timer {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-ui);
   font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
 .actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
@@ -141,7 +144,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 22px;
   user-select: text;
 }
-.sheet h2 { margin: 0 0 12px; font-size: 22px; }
+.sheet h2 { margin: 0 0 12px; font-family: var(--font-display); font-size: 22px; font-weight: 600; }
 /* pause sheets: the stats scroll, the title and the actions stay put */
 .sheet.pinned {
   display: flex;
@@ -227,8 +230,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 #banner.show { animation: banner 3.2s ease-in-out forwards; }
 .banner-title {
+  font-family: var(--font-display);
   font-size: clamp(24px, 7vw, 38px);
-  font-weight: 900;
+  font-weight: 700;
   color: var(--accent);
   letter-spacing: 0.01em;
 }
@@ -296,8 +300,9 @@ body:not(.in-game) #board { filter: blur(12px) brightness(0.38) saturate(0.8); }
 .menu-logo { width: 76px; height: 76px; margin: 0 0 12px; }
 .menu-logo svg { width: 100%; height: 100%; display: block; }
 .menu-title {
+  font-family: var(--font-display);
   font-size: clamp(34px, 10vw, 46px);
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   display: flex;
   flex-direction: column;
@@ -314,7 +319,7 @@ body:not(.in-game) #board { filter: blur(12px) brightness(0.38) saturate(0.8); }
   backdrop-filter: blur(8px);
 }
 .mode-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mode-card h3 { margin: 0; font-size: 21px; }
+.mode-card h3 { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 600; }
 .mode-badge {
   font-size: 12px;
   font-weight: 800;
@@ -435,6 +440,7 @@ body:not(.in-game) #board { filter: blur(12px) brightness(0.38) saturate(0.8); }
   text-align: left;
 }
 .style-btn svg { color: var(--accent); flex: none; }
+.style-name { font-family: var(--font-display); font-weight: 600; }
 .style-btn:hover, .style-btn:focus-visible { border-color: rgba(255, 207, 110, 0.5); }
 .back-btn {
   display: inline-flex;
@@ -448,7 +454,7 @@ body:not(.in-game) #board { filter: blur(12px) brightness(0.38) saturate(0.8); }
   padding: 6px 0;
   margin-bottom: 6px;
 }
-.style-title { font-size: clamp(30px, 9vw, 40px); font-weight: 900; margin: 0; line-height: 1.05; }
+.style-title { font-family: var(--font-display); font-size: clamp(30px, 9vw, 40px); font-weight: 700; margin: 0; line-height: 1.05; }
 .style-pitch { color: #d4d7e3; font-size: 15.5px; line-height: 1.45; margin: 8px 0 18px; }
 .mode-save { margin-bottom: 12px; min-height: 22px; }
 .profile-btn { margin-top: 12px; padding: 14px 22px; font-size: 17px; font-weight: 800; background: rgba(26, 29, 41, 0.6); }
@@ -519,7 +525,8 @@ body.in-run #timer { font-size: 34px; }
   position: fixed;
   z-index: 25;
   pointer-events: none;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: 22px;
   color: var(--accent);
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
@@ -545,8 +552,9 @@ body.in-run #timer { font-size: 34px; }
   pointer-events: all;
 }
 .countdown-num {
+  font-family: var(--font-display);
   font-size: clamp(90px, 30vw, 160px);
-  font-weight: 900;
+  font-weight: 700;
   color: var(--accent);
   line-height: 1;
   text-shadow: 0 6px 30px rgba(0, 0, 0, 0.5);
@@ -558,14 +566,15 @@ body.in-run #timer { font-size: 34px; }
 /* ---------- results ---------- */
 .results { text-align: center; }
 .results-kicker { color: var(--dim); font-weight: 800; font-size: 14px; }
-.results-score { font-size: clamp(44px, 14vw, 64px); font-weight: 900; line-height: 1.05; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.results-score { font-family: var(--font-display); font-size: clamp(44px, 14vw, 64px); font-weight: 700; line-height: 1.05; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
 .results-caption { color: #d4d7e3; font-size: 15px; margin-bottom: 14px; }
 .results-pills { justify-content: center; margin-bottom: 4px; }
 .best-badge {
   display: inline-block;
   background: var(--accent);
   color: #1b1d26;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: 13px;
   padding: 5px 12px;
   border-radius: 999px;
@@ -708,7 +717,7 @@ body.in-run .confirm-modal, .confirm-modal { background: rgba(6, 7, 11, 0.6); ba
 .mode-tile:active { transform: scale(0.98); }
 .mode-tile[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .mode-tile svg { width: 100%; max-width: 150px; height: auto; display: block; margin: 0 auto; overflow: hidden; border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
-.mode-tile-name { font-weight: 900; font-size: 17px; margin-top: 8px; }
+.mode-tile-name { font-family: var(--font-display); font-weight: 600; font-size: 17px; margin-top: 8px; }
 .mode-tile-hook { font-size: 12.5px; color: #c4c8d6; margin-top: 2px; line-height: 1.3; }
 .mode-tile .saved-dot { position: absolute; top: 10px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(255, 207, 110, 0.18); }
 

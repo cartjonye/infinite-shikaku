@@ -92,6 +92,8 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 One codebase in `src/` runs as the website, the Android app, and the iOS app later. The apps use [Capacitor](https://capacitorjs.com): the same Vite build runs inside the phone's system WebView, so the renderer, input and puzzle generator are shared line for line.
 
+Fonts are bundled with the app, so every platform looks the same and no font server is contacted: Nunito for the interface and the clue numbers, Fredoka for titles (Latin subset, variable weight, from `@fontsource-variable`; see `src/fonts.css`). The game waits up to 1.5 s for them before drawing, so clue numbers never appear in a fallback font first.
+
 The few phone-only pieces sit behind a platform check and do nothing on the web:
 
 - `src/kv.ts`: storage. The web uses localStorage. The apps use native storage (Capacitor Preferences), because iOS may clear a WebView's localStorage. Native keys are loaded into memory once at startup (`src/boot.ts`), so the game still reads synchronously.

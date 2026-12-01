@@ -34,6 +34,8 @@ const FAIL_FADE_MS = 1000;
 
 /** Below this many pixels per cell the clue numbers are hidden and the board is not playable. */
 export const MIN_PLAY_ZOOM = 9;
+/** Clue numbers and board labels: the bundled Nunito (src/fonts.css), with fallbacks. */
+const NUM_FONT = '"Nunito Variable", ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 /** Below this, zones are drawn in a simplified style. */
 const FAR_ZOOM = 7;
 
@@ -257,7 +259,7 @@ export class Renderer {
           const owned = solved || shown.some((o) => rectContains(o, q.r, q.c));
           const [px, py] = this.toScreen(cam, z.x0 + q.c + 0.5, z.y0 + q.r + 0.5);
           const fs = s * (q.v >= 10 ? 0.46 : 0.55);
-          c.font = `700 ${fs}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`;
+          c.font = `800 ${fs}px ${NUM_FONT}`;
           if (solved) c.fillStyle = 'rgba(27,29,38,0.55)';
           else c.fillStyle = owned ? this.colors.ink : this.colors.text;
           c.fillText(String(q.v), px, py + fs * 0.04);
@@ -324,7 +326,7 @@ export class Renderer {
         c.setLineDash([]);
       }
       const fs = Math.max(12, Math.min(22, s * 0.42));
-      c.font = `700 ${fs}px ui-rounded, system-ui, sans-serif`;
+      c.font = `800 ${fs}px ${NUM_FONT}`;
       const tw = c.measureText(label).width + fs;
       const lx = b.x + b.w / 2;
       const ly = b.y - fs * 1.1;
@@ -386,7 +388,7 @@ export class Renderer {
     }
     if (!best) return;
     const fs = Math.max(11, lockSize * 0.42);
-    c.font = `700 ${fs}px ui-rounded, system-ui, sans-serif`;
+    c.font = `800 ${fs}px ${NUM_FONT}`;
     c.fillStyle = gold;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
