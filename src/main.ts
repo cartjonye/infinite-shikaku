@@ -651,7 +651,8 @@ function updateHud() {
       setHtml(zoneLabel, pills([layout.label(z), ['Solved', 'gold']]));
       timerEl.classList.add('idle');
     } else {
-      setHtml(zoneLabel, pills([layout.label(z), `${z.size}×${z.size}`]));
+      // Focused: the wordmark already names the one grid size
+      setHtml(zoneLabel, pills([layout.label(z), ...(layout.mode === 'focused' ? [] : [`${z.size}×${z.size}`])]));
       timerEl.textContent = fmt(save.timers[z.key] ?? 0);
       timerEl.classList.toggle('idle', running !== z);
     }
@@ -686,7 +687,8 @@ function updateHud() {
     timerEl.textContent = clock(run.clockMs);
     timerEl.classList.remove('idle');
     timerEl.classList.toggle('low', runPhase === 'live' && !countdownActive && run.clockMs < 10_000);
-    setHtml(runPillsEl, pills([[area(runArea(run)), 'gold'], zonesText(run.zones)]));
+    // the zone count is the gold counter by the buttons
+    setHtml(runPillsEl, pills([[area(runArea(run)), 'gold']]));
     solvedCount.textContent = String(run.zones);
   } else timerEl.classList.remove('low');
   runPillsEl.hidden = !run;
@@ -867,19 +869,24 @@ function renderStats() {
   let total = 0;
   for (const [n, b] of Object.entries(st.bySize)) total += Number(n) * Number(n) * b.solved;
   total += placedArea(save); // plus every cell already covered on unsolved zones
+  // Singles show no "level reached": it is always zones solved + 1, and the top bar shows the level
+  const oneSize = solvedSizes(st.bySize) === 1;
   const rows: [string, string][] = [
     ['Zones solved', String(st.zonesSolved)],
     ['Area cleared', area(total)],
     ['Time solving', fmt(st.totalSolveMs)],
-    save.mode === 'mosaic'
-      ? ['Farthest from home', formatMetres(st.farthestM)]
-      : MODE_FAMILY[save.mode] === 'singles'
-        ? ['Level reached', `Level ${st.zonesSolved + 1}`]
-        : ['Deepest reached', st.deepest ? `Depth ${st.deepest}` : '–'],
+    ...(save.mode === 'mosaic'
+      ? [['Farthest from home', formatMetres(st.farthestM)] as [string, string]]
+      : save.mode === 'journey'
+        ? [['Deepest reached', st.deepest ? `Depth ${st.deepest}` : '–'] as [string, string]]
+        : []),
     ['Total play time', fmt(st.totalPlayMs)],
+    // one grid size solved: a table row would only repeat "Zones solved" (and in Focused the title)
+    // (with a single solve, "Time solving" already is its time)
+    ...(oneSize && st.zonesSolved > 1 ? bestAndAverage(st.bySize) : []),
   ];
   $('#stats-grid').innerHTML = statGrid(rows);
-  $('#stats-sizes').innerHTML = sizeTable(st.bySize);
+  $('#stats-sizes').innerHTML = oneSize ? '' : sizeTable(st.bySize);
   $('#pause-mode').innerHTML = pills([...(seeded ? [['Seeded', 'gold'] as [string, string]] : []), ...modePills(save.mode, saveOptions(save))]);
 }
 /** Solved count, best and average time per grid size, smallest first. */
@@ -895,6 +902,19 @@ function sizeTable(bySize: Record<string, SizeStats>): string {
       return `<tr><td>${n}×${n}</td><td>${b.solved}</td><td>${b.bestMs === null ? '–' : fmt(b.bestMs)}</td><td>${fmt(b.totalMs / b.solved)}</td></tr>`;
     })
     .join('')}</tbody></table>`;
+}
+/** How many grid sizes have at least one solve. */
+const solvedSizes = (bySize: Record<string, SizeStats>) => Object.values(bySize).filter((b) => b.solved > 0).length;
+/**
+ * Best and average solve time when only one grid size has been solved (always so in
+ * Focused): the only information a one-row size table would add.
+ */
+function bestAndAverage(bySize: Record<string, SizeStats>): [string, string][] {
+  const b = Object.values(bySize).find((x) => x.solved > 0);
+  if (!b) return [];
+  const best: [string, string] = ['Best solve', b.bestMs === null ? '–' : fmt(b.bestMs)];
+  // one solve: its time is both the best and the average
+  return b.solved === 1 ? [best] : [best, ['Average solve', fmt(b.totalMs / b.solved)]];
 }
 /** A compact list of metrics: label on the left, value on the right. */
 const statGrid = (rows: [string, string][]) =>
@@ -1260,7 +1280,8 @@ function openRunPause() {
     ['Time left', clock(run.clockMs)],
     ['Area cleared', area(runArea(run))],
     ['Zones solved', String(run.zones)],
-    run.style === 'survival' ? ['Survived', fmt(run.elapsedMs)] : ['Time played', fmt(run.elapsedMs)],
+    // Time Attack has no "time played": it is always the run length minus the time left
+    ...(run.style === 'survival' ? [['Survived', fmt(run.elapsedMs)] as [string, string]] : []),
     // Singles have one Shikaku next, so only its size's bonus; World modes show the smallest and biggest grids
     ...(run.style === 'survival'
       ? (isSingles(layout) ? [(world.openZones()[0] ?? layout.levelZone(layout.current())).size] : [6, 24]).map(
@@ -1268,8 +1289,11 @@ function openRunPause() {
         )
       : []),
   ];
+  // one grid size solved (always so in Focused): best and average replace a one-row table
+  const oneSize = solvedSizes(run.times ?? {}) === 1;
+  if (oneSize) rows.push(...bestAndAverage(run.times ?? {}));
   $('#run-pause-stats').innerHTML = statGrid(rows);
-  $('#run-pause-sizes').innerHTML = sizeTable(run.times ?? {});
+  $('#run-pause-sizes').innerHTML = oneSize ? '' : sizeTable(run.times ?? {});
   $('#btn-run-quit').textContent = run.style === 'survival' ? 'Save and quit' : 'Quit';
   $('#btn-run-surrender').hidden = run.style !== 'survival';
   runPauseModal.hidden = false;
@@ -1309,15 +1333,17 @@ function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof g
     $('#results-caption').textContent = 'of Shikaku survived';
     items.push(area(r.area), zonesText(r.zones));
   }
-  if (sizes.length) items.push(`Biggest ${sizes[sizes.length - 1]}×${sizes[sizes.length - 1]}`);
   if (!isBest && previous)
     items.push([r.style === 'timeattack' ? `Best ${area(previous.area)}` : `Best ${fmt(previous.survivedMs ?? 0)}`, 'gold']);
   $('#results-pills').innerHTML = pills(items);
-  $('#results-sizes').innerHTML = sizes.length
+  // a table with one row would only repeat the score, the zone count and the title
+  $('#results-sizes').innerHTML = sizes.length >= 2
     ? `<table><thead><tr><th>Grid</th><th>Solved</th><th>Area</th></tr></thead><tbody>${sizes
         .map((n) => `<tr><td>${n}×${n}</td><td>${r.bySize[n]}</td><td>${area(n * n * r.bySize[n])}</td></tr>`)
         .join('')}</tbody></table>`
-    : '<p class="muted">No Shikaku cleared this time. Go again?</p>';
+    : sizes.length
+      ? ''
+      : '<p class="muted">No Shikaku cleared this time. Go again?</p>';
   resultsModal.hidden = false;
   scheduleFit();
 }
@@ -1476,9 +1502,8 @@ function renderSheet() {
   const sum = summarize(m, sheetOpts());
   $('#mode-sheet-save').innerHTML = sum
     ? pills([
-        ...(m === 'classic' ? [[DIFFICULTY_NAMES[sum.difficulty ?? 'easy'], 'gold'] as [string, string]] : []),
-        ...(m === 'focused' ? [[`${sum.size}×${sum.size}`, 'gold'] as [string, string]] : []),
-        MODE_FAMILY[m] === 'singles' ? `Level ${sum.zonesSolved + 1}` : `${sum.zonesSolved} solved`,
+        // the option (difficulty or grid size) is the one highlighted in the picker below
+        [MODE_FAMILY[m] === 'singles' ? `Level ${sum.zonesSolved + 1}` : `${sum.zonesSolved} solved`, 'gold'],
         ...(m === 'mosaic' ? [formatMetres(sum.farthestM)] : m === 'journey' ? [`Depth ${sum.deepest || 1}`] : []),
         `${fmt(sum.totalPlayMs)} played`,
         [ago(sum.lastPlayed), 'dim'],
