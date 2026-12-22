@@ -3,6 +3,7 @@
  * it thoroughly and throws a message naming exactly what is wrong. Built-in themes
  * are registered in src/theme/themes/index.ts; see themes/classic.ts for the guide.
  */
+import { SCENES } from '../scenes';
 import { parseColour } from './colour';
 import type { BoardColours, Theme, UiColours } from './types';
 
@@ -16,7 +17,7 @@ const BOARD_KEYS: (keyof BoardColours)[] = [
 ];
 /** Colours that must be opaque: they are the base other colours are blended onto. */
 const OPAQUE_UI: (keyof UiColours)[] = ['bg', 'panelSolid', 'accent', 'danger', 'ok', 'fg', 'scrim', 'shade', 'shadow'];
-const PIECE_STYLES = ['flat', 'bevel', 'glow', 'outline'];
+const PIECE_STYLES = ['flat', 'bevel', 'glow', 'outline', 'field', 'block', 'window'];
 export const PIECE_COUNT = 9;
 
 const themes = new Map<string, Theme>();
@@ -34,6 +35,7 @@ export function themeProblems(t: Theme): string[] {
     if (!p) out.push(`${where}: ${path} is missing or not a colour (${JSON.stringify(v)})`);
     else if (opaque && p[3] !== 1) out.push(`${where}: ${path} must be opaque`);
   };
+  if (t.scene !== undefined && !Object.keys(SCENES).includes(t.scene)) out.push(`${where}: scene must be one of ${Object.keys(SCENES).join(', ')}`);
   const f = t.fonts;
   if (!f || typeof f !== 'object') out.push(`${where}: fonts is missing`);
   else {
@@ -48,6 +50,8 @@ export function themeProblems(t: Theme): string[] {
   if (!t.ui || typeof t.ui !== 'object') out.push(`${where}: ui is missing`);
   else {
     for (const k of UI_KEYS) colour(`ui.${k}`, t.ui[k], OPAQUE_UI.includes(k));
+    for (const k of ['cta', 'onCta'] as const) if (t.ui[k] !== undefined) colour(`ui.${k}`, t.ui[k], true);
+    if (!t.ui.cta !== !t.ui.onCta) out.push(`${where}: ui.cta and ui.onCta go together`);
     if (typeof t.ui.menuBackdrop !== 'string') out.push(`${where}: ui.menuBackdrop must be a CSS filter (or "none")`);
   }
   if (!Array.isArray(t.art) || t.art.length !== 5) out.push(`${where}: art must have exactly 5 colours`);

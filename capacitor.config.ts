@@ -8,15 +8,15 @@ const config: CapacitorConfig = {
   appId: 'com.infiniteshikaku.app',
   appName: 'Infinite Shikaku',
   webDir: 'dist',
-  backgroundColor: '#12141c',
-  android: { backgroundColor: '#12141c' },
-  ios: { backgroundColor: '#12141c' },
+  backgroundColor: '#cdebf7',
+  android: { backgroundColor: '#cdebf7' },
+  ios: { backgroundColor: '#cdebf7' },
   plugins: {
     SystemBars: {
       // edge to edge; the CSS already pads with env(safe-area-inset-*)
       insetsHandling: 'native',
       initialViewportFitValueHint: 'cover',
-      style: 'DARK', // light icons on the dark game background
+      style: 'LIGHT', // dark icons on the light default theme; src/native.ts follows the chosen theme
     },
   },
 };

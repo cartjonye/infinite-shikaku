@@ -11,6 +11,11 @@ import type { FontSpec } from './types';
 
 import nunito from '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url';
 import fredoka from '@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2?url';
+import bricolage from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2?url';
+import rubik from '@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2?url';
+import lilita from '@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2?url';
+import outfit from '@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2?url';
+import unbounded from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2?url';
 import lexend from '@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2?url';
 import orbitron from '@fontsource-variable/orbitron/files/orbitron-latin-wght-normal.woff2?url';
 import mplus500 from '@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-500-normal.woff2?url';
@@ -27,6 +32,11 @@ export const SYSTEM_STACK = 'ui-rounded, "SF Pro Rounded", system-ui, -apple-sys
 
 export const NUNITO: FontSpec[] = [{ family: 'Nunito Variable', url: nunito, weight: '200 1000' }];
 export const FREDOKA: FontSpec[] = [{ family: 'Fredoka Variable', url: fredoka, weight: '300 700' }];
+export const BRICOLAGE: FontSpec[] = [{ family: 'Bricolage Grotesque Variable', url: bricolage, weight: '200 800' }];
+export const RUBIK: FontSpec[] = [{ family: 'Rubik Variable', url: rubik, weight: '300 900' }];
+export const LILITA: FontSpec[] = [{ family: 'Lilita One', url: lilita, weight: '400' }];
+export const OUTFIT: FontSpec[] = [{ family: 'Outfit Variable', url: outfit, weight: '100 900' }];
+export const UNBOUNDED: FontSpec[] = [{ family: 'Unbounded Variable', url: unbounded, weight: '200 900' }];
 export const LEXEND: FontSpec[] = [{ family: 'Lexend Variable', url: lexend, weight: '100 900' }];
 export const ORBITRON: FontSpec[] = [{ family: 'Orbitron Variable', url: orbitron, weight: '400 900' }];
 export const MPLUS_ROUNDED: FontSpec[] = [

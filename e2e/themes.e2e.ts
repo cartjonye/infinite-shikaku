@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boot, currentLevel, failOnPageErrors, newClassic, passFirstTimeGuides, solveZone, storage } from './game';
+import { boot, currentLevel, failOnPageErrors, hook, newClassic, passFirstTimeGuides, solveZone, storage } from './game';
 
 failOnPageErrors();
 
 const openProfile = async (page: Page) => {
   await page.locator('#btn-profile').click();
-  await expect(page.locator('#theme-picker .theme-card')).toHaveCount(6);
+  await expect(page.locator('#theme-picker .theme-card')).toHaveCount(9);
 };
 const pick = (page: Page, id: string) => page.locator(`#theme-picker .theme-card[data-theme-id="${id}"]`);
 /** The board canvas pixel at (2, 2), read from the canvas itself (the menu blurs it with CSS). */
@@ -18,12 +18,12 @@ const boardPixel = (page: Page) =>
 test('picking a theme restyles everything at once and survives a reload', async ({ page }) => {
   await boot(page);
   await openProfile(page);
-  await expect(pick(page, 'classic')).toHaveAttribute('aria-checked', 'true');
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('classic');
+  await expect(pick(page, 'countryside')).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('countryside');
 
   await pick(page, 'paper').click();
   await expect(pick(page, 'paper')).toHaveAttribute('aria-checked', 'true');
-  await expect(pick(page, 'classic')).toHaveAttribute('aria-checked', 'false');
+  await expect(pick(page, 'countryside')).toHaveAttribute('aria-checked', 'false');
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('paper');
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 239, 230)');
   expect(await page.evaluate(() => document.querySelector('meta[name="theme-color"]')!.getAttribute('content'))).toBe('#f4efe6');
@@ -48,6 +48,7 @@ test('picking a theme restyles everything at once and survives a reload', async 
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(pick(page, 'classic')).toHaveAttribute('aria-checked', 'true');
+  await pick(page, 'countryside').click();
   await page.keyboard.press('ArrowLeft'); // wraps round to the last
   await expect(pick(page, 'high-contrast')).toHaveAttribute('aria-checked', 'true');
 
@@ -72,6 +73,7 @@ test('the brand follows the theme: logo, tab icon and the next loading screen', 
   await boot(page);
   await openProfile(page);
   const rx = () => page.evaluate(() => [...new Set([...document.querySelectorAll('#menu-logo rect')].map((r) => r.getAttribute('rx')))]);
+  await pick(page, 'classic').click();
   expect(await rx()).toEqual(['2', '2.5']); // Classic: rounded
   await pick(page, 'tetromino').click();
   expect(await rx()).toEqual(['0']); // square blocks, at once
@@ -94,6 +96,50 @@ test('the brand follows the theme: logo, tab icon and the next loading screen', 
   }));
   expect(loading).toEqual({ rx: ['0'], art1: '#3fb6ff', bg: 'rgb(14, 15, 26)' });
   await boot(page);
+});
+
+for (const id of ['countryside', 'toybox', 'night-windows']) {
+  test(`${id}: pictures on every screen, the solved board celebrates, and a tap moves on`, async ({ page }) => {
+    await boot(page);
+    await openProfile(page);
+    await pick(page, id).click();
+    await page.locator('#btn-profile-back').click();
+    await expect(page.locator('#menu-scene svg')).toBeVisible();
+    await expect(page.locator('#btn-resume-last')).toBeHidden(); // nothing to continue yet
+
+    await newClassic(page, 'easy');
+    await passFirstTimeGuides(page);
+    await solveZone(page, await currentLevel(page));
+    await expect(page.locator('#solve-card')).toHaveClass(/show/);
+    await expect(page.locator('#solve-card')).toContainText('36 m²');
+    expect(await hook(page, 'current')).toBe('L1');
+    await page.mouse.click(20, 400); // skip the rest of the celebration
+    await expect.poll(() => hook(page, 'current')).toBe('L2');
+    await expect(page.locator('#solve-card')).not.toHaveClass(/show/);
+
+    await page.locator('#btn-pause').click();
+    await expect(page.locator('#pause-modal .scene-banner svg')).toBeVisible();
+    await page.locator('#btn-menu').click();
+    await page.locator('#btn-back').click();
+    // Continue on the main menu goes straight back to the level
+    await expect(page.locator('#btn-resume-last')).toContainText('level 2');
+    await page.locator('#btn-resume-last').click();
+    await expect.poll(() => hook(page, 'inGame')).toBe(true);
+    expect(await currentLevel(page)).toBe('L2');
+  });
+}
+
+test('plain themes keep the quick pace and show no pictures', async ({ page }) => {
+  await boot(page);
+  await openProfile(page);
+  await pick(page, 'classic').click();
+  await page.locator('#btn-profile-back').click();
+  await expect(page.locator('#menu-scene')).toBeHidden();
+  await newClassic(page, 'easy');
+  await passFirstTimeGuides(page);
+  await solveZone(page, await currentLevel(page));
+  await expect(page.locator('#solve-card')).toBeHidden();
+  await expect.poll(() => hook(page, 'current')).toBe('L2');
 });
 
 /** Every fitted text on screen fits its box (src/fit.ts); returns the ones that do not. */

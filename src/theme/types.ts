@@ -7,6 +7,8 @@
  * src/theme/themes/classic.ts. Copy that file to make a new theme.
  */
 
+import type { SceneId } from '../scenes/types';
+
 /** A CSS colour: `#rgb`, `#rrggbb`, `rgb(...)`/`rgba(...)`. Validated by registerTheme. */
 export type Colour = string;
 
@@ -73,13 +75,17 @@ export interface UiColours {
   tile: Colour;
   /** CSS filter applied to the live board behind the main menu. */
   menuBackdrop: string;
+  /** Optional: fill of the main buttons, for a theme whose `accent` is not its button colour. Defaults to `accent`. */
+  cta?: Colour;
+  /** Text on `cta`. Defaults to `onAccent`. */
+  onCta?: Colour;
 }
 
 /** The five art colours of the mode cards, logo and the Mosaic wordmark. */
 export type ArtColours = [Colour, Colour, Colour, Colour, Colour];
 
 /** How a placed rectangle (piece) is painted on the board. */
-export type PieceStyle = 'flat' | 'bevel' | 'glow' | 'outline';
+export type PieceStyle = 'flat' | 'bevel' | 'glow' | 'outline' | 'field' | 'block' | 'window';
 
 /** The board, drawn on a canvas by src/render.ts. */
 export interface BoardColours {
@@ -128,6 +134,8 @@ export interface Theme {
   name: string;
   /** True for dark themes (sets CSS color-scheme, so form controls and scrollbars match). */
   dark: boolean;
+  /** Optional: the illustrated scene behind and on the board (src/scenes). */
+  scene?: SceneId;
   fonts: ThemeFonts;
   ui: UiColours;
   art: ArtColours;
