@@ -5,6 +5,9 @@ import { rectContains, type Puzzle, type Rect } from './types';
 import { hashInts } from './rng';
 import { SIDES, diagonalZones, edgeNeighbours, sharedSpan, type Side, type Zone } from './layouts';
 import { currentTheme, onThemeChange } from './theme';
+import { SCENES } from './scenes';
+import { SceneRaster, TILE_PX, UNITS } from './scenes/raster';
+import { seeded } from './scenes/svg';
 import { shade, withAlpha } from './theme/colour';
 import type { PieceStyle } from './theme/types';
 
@@ -22,6 +25,13 @@ export interface Preview {
 const FADE_MS = 700;
 /** how long a wrong attempt stays visible while fading out */
 const FAIL_FADE_MS = 1000;
+/** Solving in an illustrated theme: pictures pop up one after another, while petals or confetti fall. */
+const POP_MS = 380;
+const POP_STAGGER_MS = 55;
+const CONFETTI_MS = 1900;
+const stillMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+/** Ease out with a little overshoot, 0..1. */
+const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2));
 
 /** Below this many pixels per cell the clue numbers are hidden and the board is not playable. */
 export const MIN_PLAY_ZOOM = 9;
@@ -41,11 +51,25 @@ export class Renderer {
   dpr = 1;
   /** Width of a text at 1 px in the theme's numbers font; cleared when the theme or a font changes. */
   private widths = new Map<string, number>();
+  /** The illustrated theme's bitmaps; null in a plain theme. */
+  private art: SceneRaster | null = null;
+  /** Called when art has loaded and the board should be drawn again. */
+  onArt: () => void = () => {};
 
   constructor(public canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
-    onThemeChange(() => this.widths.clear());
+    this.loadArt();
+    onThemeChange(() => {
+      this.widths.clear();
+      this.loadArt();
+    });
     document.fonts?.addEventListener?.('loadingdone', () => this.widths.clear());
+  }
+
+  private loadArt() {
+    const id = currentTheme().scene;
+    this.art = id ? new SceneRaster(SCENES[id], this.ctx, () => this.onArt()) : null;
+    this.art?.size(this.w, this.h, this.dpr);
   }
 
   /**
@@ -73,6 +97,7 @@ export class Renderer {
     this.h = r.height;
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
+    this.art?.size(this.w, this.h, this.dpr);
   }
 
   toScreen(cam: Camera, wx: number, wy: number): [number, number] {
@@ -125,15 +150,116 @@ export class Renderer {
 
   /** A piece's colour: fixed by its zone and number, so it never changes between sessions or themes. */
   colorFor(z: Zone, clueIdx: number) {
-    const pieces = board().pieces;
-    return pieces[hashInts(z.x0, z.y0, z.size, clueIdx) % pieces.length];
+    return board().pieces[this.slotFor(z, clueIdx)];
+  }
+  /** Which of the theme's piece colours (and textures) a piece uses. */
+  private slotFor(z: Zone, clueIdx: number) {
+    return hashInts(z.x0, z.y0, z.size, clueIdx) % board().pieces.length;
+  }
+
+  /**
+   * A raised piece of an illustrated theme: a darker lower edge, the face, then the
+   * scene's texture (field), a gloss (block) or a frame and sheen (window). Leaves the
+   * face's outline as the current path.
+   */
+  private raisedPiece(b: { x: number; y: number; w: number; h: number }, rad: number, s: number, fill: string, style: PieceStyle, slot: number) {
+    const c = this.ctx;
+    const detail = s >= 14;
+    if (style === 'window') {
+      const e = Math.max(1, s * 0.035);
+      c.fillStyle = shade(board().bg, -0.5);
+      this.rr(b.x - e, b.y - e, b.w + 2 * e, b.h + 2 * e, rad + e);
+      c.fill();
+      const face = () => this.rr(b.x, b.y, b.w, b.h, rad);
+      c.fillStyle = fill;
+      face();
+      c.fill();
+      if (detail) {
+        c.fillStyle = withAlpha('#ffffff', 0.22);
+        this.rr(b.x, b.y, b.w, b.h * 0.35, rad);
+        c.fill();
+        face();
+      }
+      return;
+    }
+    const edge = Math.min(b.h / 4, s * (style === 'block' ? 0.14 : 0.07));
+    c.fillStyle = style === 'field' ? this.art?.scene.frame[1] ?? shade(fill, -0.34) : shade(fill, -0.34);
+    this.rr(b.x, b.y, b.w, b.h, rad);
+    c.fill();
+    const h = b.h - edge;
+    c.fillStyle = fill;
+    this.rr(b.x, b.y, b.w, h, rad);
+    c.fill();
+    if (!detail) return;
+    const texture = this.art?.tiles[slot];
+    if (style === 'field' && texture) {
+      // the texture is anchored to the piece's own corner, one repeat per cell
+      const k = s / TILE_PX;
+      const g = s * 0.035;
+      texture.setTransform(new DOMMatrix([k, 0, 0, k, b.x - g, b.y - g]));
+      c.fillStyle = texture;
+      c.fill();
+      c.strokeStyle = withAlpha('#ffffff', 0.45);
+      c.lineWidth = Math.max(1, s * 0.045);
+      c.stroke();
+    } else if (style === 'block') {
+      c.fillStyle = withAlpha('#ffffff', 0.45);
+      const gh = Math.min(s * 0.12, h / 4);
+      this.rr(b.x + s * 0.13, b.y + s * 0.08, b.w - s * 0.26, gh, gh / 2);
+      c.fill();
+      this.rr(b.x, b.y, b.w, h, rad);
+    }
+  }
+
+  /** The pictures on a solved piece, popping up `t` ms after its board was solved. */
+  private props(z: Zone, i: number, q: Rect, slot: number, cam: Camera, t: number) {
+    const art = this.art;
+    if (!art) return;
+    const c = this.ctx;
+    const s = cam.zoom;
+    const grow = pop((t - i * POP_STAGGER_MS) / POP_MS);
+    if (grow <= 0) return;
+    const [x0, y0] = this.toScreen(cam, z.x0 + q.c, z.y0 + q.r);
+    for (const p of art.scene.props(slot, q.w, q.h, seeded(hashInts(z.x0, z.y0, z.size, i + 1000)))) {
+      const img = art.sprites.get(p.sprite);
+      if (!img) continue;
+      const [bx, by, bw, bh] = art.scene.sprites[p.sprite].box;
+      const k = (s / UNITS) * (p.scale ?? 1) * grow;
+      c.drawImage(img, x0 + p.x * s + bx * k, y0 + p.y * s + by * k, bw * k, bh * k);
+    }
+  }
+
+  /** Petals or confetti over a freshly solved zone, `t` ms after the solve. */
+  private confetti(z: Zone, cam: Camera, t: number) {
+    const c = this.ctx;
+    const colours = this.art!.scene.confetti;
+    const [x0, y0] = this.toScreen(cam, z.x0, z.y0);
+    const w = z.size * cam.zoom;
+    const rnd = seeded(hashInts(z.x0, z.y0, z.size));
+    c.save();
+    for (let i = 0; i < 44; i++) {
+      const [px, start, speed, spin, size] = [rnd(), rnd(), rnd(), rnd(), rnd()];
+      const life = (t - start * 500) / (CONFETTI_MS - 500);
+      if (life <= 0 || life >= 1) continue;
+      c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      c.translate(x0 + (px * 1.2 - 0.1) * w + Math.sin(life * 6 + i) * 12, y0 - 60 + life * (w * (0.5 + speed * 0.7) + 60));
+      c.rotate(spin * 6 + life * 5);
+      c.globalAlpha = Math.min(1, (1 - life) * 3);
+      c.fillStyle = colours[i % colours.length];
+      const r = 4 + size * 4;
+      c.beginPath();
+      c.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
   }
 
   /**
    * Paint a piece in the theme's piece style, leaving its rounded outline as the
    * current path (the caller may stroke or flash it).
    */
-  private piece(b: { x: number; y: number; w: number; h: number }, rad: number, s: number, fill: string, style: PieceStyle) {
+  private piece(b: { x: number; y: number; w: number; h: number }, rad: number, s: number, fill: string, style: PieceStyle, slot: number) {
+    if (style === 'field' || style === 'block' || style === 'window') return this.raisedPiece(b, rad, s, fill, style, slot);
     const c = this.ctx;
     c.fillStyle = fill;
     if (style === 'glow' && s >= MIN_PLAY_ZOOM) {
@@ -172,6 +298,10 @@ export class Renderer {
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.fillStyle = B.bg;
     c.fillRect(0, 0, this.w, this.h);
+    const art = this.art;
+    const single = world.layout.unlockRule === 'sequence';
+    // Singles sit still in front of the scene; a World pans, so it keeps a plain ground
+    if (art?.backdrop && single) c.drawImage(art.backdrop, 0, 0, this.w, this.h);
 
     const s = cam.zoom;
     const far = s < FAR_ZOOM;
@@ -209,7 +339,9 @@ export class Renderer {
         }
         if (s >= 14) {
           c.fillStyle = withAlpha(B.fg, 0.035);
-          for (let r = 0; r < z.size; r++)
+          const sprite = art?.scene.locked ? art.sprites.get(art.scene.locked) : undefined;
+          if (sprite) this.scatter(cam, z, sprite, art!.scene.sprites[art!.scene.locked!].box);
+          else for (let r = 0; r < z.size; r++)
             for (let cc = 0; cc < z.size; cc++) {
               const [px, py] = this.toScreen(cam, z.x0 + cc + 0.5, z.y0 + r + 0.5);
               c.beginPath();
@@ -242,6 +374,17 @@ export class Renderer {
       }
 
       const solved = st === 'solved';
+      if (art && single && !far) {
+        // the tray or field the board lies in, with a thick lower edge
+        const m = s * 0.2;
+        const drop = Math.max(3, s * 0.12);
+        c.fillStyle = art.scene.frame[1];
+        this.rr(whole.x - m, whole.y - m + drop, whole.w + 2 * m, whole.h + 2 * m, rad * 2.2);
+        c.fill();
+        c.fillStyle = art.scene.frame[0];
+        this.rr(whole.x - m, whole.y - m, whole.w + 2 * m, whole.h + 2 * m, rad * 2.2);
+        c.fill();
+      }
       if (!solved) {
         c.strokeStyle = focus === z ? withAlpha(B.accent, 0.55) : withAlpha(B.fg, 0.08);
         c.lineWidth = Math.max(1, s * 0.05);
@@ -265,6 +408,8 @@ export class Renderer {
       }
 
       const flash = solved ? now - (world.solvedAt.get(k) ?? -1e9) : 1e9;
+      // with reduced motion the pictures are simply there
+      const since = stillMotion() ? 1e9 : flash;
       if (flash < 900) animating = true;
       const shown = world.shownRects(z, p);
       // a solved zone showing its generated solution: rectangle i belongs to clue i
@@ -273,13 +418,14 @@ export class Renderer {
         const q = shown[i];
         const idx = direct ? i : World.matchClue(p, q);
         const b = this.box(cam, z, q, inset);
-        const fill = idx >= 0 ? this.colorFor(z, idx) : B.invalid;
+        const slot = idx >= 0 ? this.slotFor(z, idx) : -1;
+        const fill = idx >= 0 ? B.pieces[slot] : B.invalid;
         if (far) {
           c.fillStyle = fill;
           c.fillRect(b.x, b.y, b.w, b.h);
-          return;
+          continue;
         }
-        this.piece(b, rad, s, fill, B.pieceStyle);
+        this.piece(b, rad, s, fill, B.pieceStyle, slot);
         if (idx < 0) {
           c.strokeStyle = withAlpha(B.fg, 0.45);
           c.setLineDash([s * 0.12, s * 0.1]);
@@ -288,12 +434,20 @@ export class Renderer {
           c.setLineDash([]);
         }
         if (flash < 900) {
-          c.fillStyle = withAlpha(B.fg, 0.55 * (1 - flash / 900));
+          c.fillStyle = withAlpha(art ? '#ffffff' : B.fg, 0.55 * (1 - flash / 900));
           c.fill();
         }
       }
+      if (art && solved && s >= 14) {
+        shown.forEach((q, i) => {
+          const idx = direct ? i : World.matchClue(p, q);
+          if (idx >= 0) this.props(z, i, q, this.slotFor(z, idx), cam, since);
+        });
+        if (since < Math.max(CONFETTI_MS, shown.length * POP_STAGGER_MS + POP_MS)) animating = true;
+      }
 
-      if (s >= MIN_PLAY_ZOOM) {
+      // an illustrated board drops its numbers once solved: the pictures take over
+      if (s >= MIN_PLAY_ZOOM && !(art && solved && s >= 14)) {
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         for (const q of p.clues) {
@@ -303,11 +457,22 @@ export class Renderer {
           const fs = this.fitSize(String(q.v), s * (q.v >= 10 ? 0.46 : 0.55), s * 0.74);
           c.font = numFont(fs);
           if (solved) c.fillStyle = B.solvedInk;
-          else c.fillStyle = owned ? B.ink : B.text;
+          else {
+            if (owned && art?.scene.signs) {
+              const r = s * 0.33;
+              c.fillStyle = withAlpha(B.ink, 0.25);
+              this.rr(px - r, py - r + s * 0.05, r * 2, r * 2, s * 0.18);
+              c.fill();
+              c.fillStyle = '#ffffff';
+              this.rr(px - r, py - r, r * 2, r * 2, s * 0.18);
+              c.fill();
+            }
+            c.fillStyle = owned ? B.ink : B.text;
+          }
           c.fillText(String(q.v), px, py + fs * 0.04);
         }
       }
-        };
+    };
     for (const z of visible) {
       // Singles fades levels in and out while sliding between them
       const alpha = world.layout.alphaFor?.(z, now) ?? 1;
@@ -318,6 +483,11 @@ export class Renderer {
       c.restore();
     }
     if (world.layout.animating?.()) animating = true;
+    if (art && !stillMotion())
+      for (const z of visible) {
+        const t = now - (world.solvedAt.get(z.key) ?? -1e9);
+        if (t >= 0 && t < CONFETTI_MS && s >= 14) this.confetti(z, cam, t);
+      }
 
     // Singles shows one puzzle at a time, so there is no home to mark
     if (world.layout.unlockRule !== 'sequence') this.homeBadge(cam, world, now);
@@ -540,6 +710,22 @@ export class Renderer {
       c.closePath();
       c.fill();
     });
+  }
+
+  /** Trees over a locked zone, leaving room for the lock and its progress in the middle. */
+  private scatter(cam: Camera, z: Zone, img: HTMLCanvasElement, box: [number, number, number, number]) {
+    const s = cam.zoom;
+    const k = s / UNITS;
+    for (let r = 0; r < z.size; r++)
+      for (let cc = 0; cc < z.size; cc++) {
+        const h = hashInts(z.x0 + cc, z.y0 + r, 77);
+        const mid = Math.max(Math.abs((cc + 0.5) / z.size - 0.5), Math.abs((r + 0.5) / z.size - 0.5));
+        if (h % 5 || mid < 0.24) continue;
+        const scale = k * (0.75 + ((h >>> 8) % 40) / 100);
+        const [px, py] = this.toScreen(cam, z.x0 + cc + 0.5, z.y0 + r + 0.95);
+        if (px < -s || py < -s || px > this.w + s || py > this.h + s) continue;
+        this.ctx.drawImage(img, px + box[0] * scale, py + box[1] * scale, box[2] * scale, box[3] * scale);
+      }
   }
 
   /** A wrong rectangle: translucent red with a red outline, scaled by alpha for the fade-out. */

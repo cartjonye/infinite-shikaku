@@ -32,9 +32,9 @@ afterEach(() => {
 });
 
 describe('built-in themes', () => {
-  it('Classic is registered first and is the default', () => {
-    expect(themes[0]).toBe(classic);
-    expect(DEFAULT_THEME).toBe(classic);
+  it('Countryside is registered first and is the default', () => {
+    expect(themes[0].id).toBe('countryside');
+    expect(DEFAULT_THEME).toBe(themes[0]);
     expect(new Set(themes.map((t) => t.id)).size).toBe(themes.length);
   });
 
@@ -61,6 +61,7 @@ describe('built-in themes', () => {
           ['onAccent on bad', ui.onAccent, ui.bad],
           ['danger on panelSolid', ui.danger, ui.panelSolid],
           ['accent on panelSolid', ui.accent, ui.panelSolid],
+          ['onCta on cta', ui.onCta ?? ui.onAccent, ui.cta ?? ui.accent],
         ];
         for (const [what, fg, bg] of pairs) expect(contrast(fg, bg), `${t.id}: ${what}`).toBeGreaterThanOrEqual(TEXT(t));
       });
@@ -130,6 +131,12 @@ describe('registerTheme', () => {
       expect(message).toContain(part);
   });
 
+  it('checks the scene and the main-button colours', () => {
+    expect(themeProblems(broken((x) => (x.scene = 'moonbase')))).toHaveLength(1);
+    expect(themeProblems(broken((x) => (x.scene = 'toybox')))).toEqual([]);
+    expect(themeProblems(broken((x) => (x.ui.cta = '#ffffff')))).toHaveLength(1); // needs onCta too
+  });
+
   it('rejects malformed colours and duplicate pieces', () => {
     expect(themeProblems(broken((x) => (x.board.ink = 'blue')))).toEqual([expect.stringContaining('board.ink is missing or not a colour')]);
     expect(themeProblems(broken((x) => (x.board.pieces[3] = x.board.pieces[0])))).toEqual([expect.stringContaining('duplicate colours')]);
@@ -138,9 +145,9 @@ describe('registerTheme', () => {
 
 describe('theme runtime', () => {
   it('saves the choice, and falls back to the default for unknown or missing ids', () => {
-    expect(loadThemeId()).toBe('classic');
+    expect(loadThemeId()).toBe(DEFAULT_THEME.id);
     mem.set('infinite-shikaku:theme', 'gone-theme');
-    expect(loadThemeId()).toBe('classic');
+    expect(loadThemeId()).toBe(DEFAULT_THEME.id);
     const other = themes[themes.length - 1];
     saveThemeId(other.id);
     expect(mem.get('infinite-shikaku:theme')).toBe(other.id);
@@ -182,6 +189,7 @@ describe('theme runtime', () => {
     expect(root.style.colorScheme).toBe(last.dark ? 'dark' : 'light');
     expect(props['--bg']).toBe(last.ui.bg);
     expect(meta.content).toBe(last.ui.bg);
+    expect(root.dataset.scene).toBeUndefined(); // the last theme is a plain one
     expect(root.dataset.pieceStyle).toBe(last.board.pieceStyle);
     expect(props['--board-ink']).toBe(last.board.ink);
     expect(decodeURIComponent(icon.href)).toBe(`data:image/svg+xml,${faviconSvg(last)}`);
@@ -196,10 +204,10 @@ describe('theme runtime', () => {
       scheme: last.dark ? 'dark' : 'light',
     });
     expect(bootThemeId()).toBe(last.id);
-    expect(applyTheme('nope').id).toBe('classic'); // unknown: the default
+    expect(applyTheme('nope').id).toBe(DEFAULT_THEME.id); // unknown: the default
     stop();
     applyTheme(last.id);
-    expect(seen).toEqual([last.id, 'classic']);
+    expect(seen).toEqual([last.id, DEFAULT_THEME.id]);
   });
 });
 

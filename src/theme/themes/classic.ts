@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  Classic: the default theme, and the reference for making your own.
+ *  Classic: the plain dark theme, and the reference for making your own.
  * ============================================================================
  *
  * A theme is one plain object. It decides the fonts, the colours of the menus
@@ -292,12 +292,14 @@ export const classic: Theme = {
     ],
     /**
      * How pieces are painted:
-     *  - 'flat':    a plain rounded rectangle. Cheapest; the default.
+     *  - 'flat':    a plain rounded rectangle. Cheapest.
      *  - 'bevel':   flat plus a light top-left edge and a dark bottom-right edge,
      *               like a raised block. Pairs well with `radius: 0`.
      *  - 'glow':    flat plus a soft glow in the piece's own colour. Drawn only at
      *               playable zoom (zoomed far out it is skipped to keep 60 fps on
      *               phones). Best on very dark boards.
+     *  - 'field', 'block', 'window': raised pieces for the illustrated themes. They
+     *               go with a `scene` (src/scenes), which adds textures and pictures.
      *  - 'outline': flat plus a crisp border in `ink`, so pieces separate by edge
      *               as well as colour. Good for accessibility themes.
      */

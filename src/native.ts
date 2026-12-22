@@ -2,8 +2,9 @@
  * Phone-app glue (Capacitor). Does nothing on the web, so the website and the
  * apps share every other line of code.
  */
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { kv } from './kv';
+import { currentTheme, onThemeChange } from './theme';
 
 export const isNative = Capacitor.isNativePlatform();
 
@@ -14,8 +15,16 @@ export interface NativeHooks {
   save(): void;
 }
 
+/** Status-bar icons that can be read on the current theme: light on dark, dark on light. */
+function matchSystemBars() {
+  const style = currentTheme().dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
+  SystemBars.setStyle({ style }).catch(() => {});
+}
+
 export async function setupNative(hooks: NativeHooks): Promise<void> {
   if (!isNative) return;
+  matchSystemBars();
+  onThemeChange(matchSystemBars);
   const { App } = await import('@capacitor/app');
   // Android back button / back gesture (iOS has none)
   await App.addListener('backButton', () => {
