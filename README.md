@@ -106,7 +106,8 @@ To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](s
 - `tests/golden.test.ts` pins the random number generator, the layouts and generated puzzles. Solved zones are regenerated from the seed, so if one of these fails, the change rewrites existing worlds. Undo it, or make it on purpose: bump `SCHEMA` in `src/storage.ts` and refresh the values with `GOLDEN_PRINT=1 npx vitest run tests/golden.test.ts`.
 - The solver is cross-checked against an independent brute-force tiler, both on generated puzzles and on random small grids with zero, one or several solutions.
 - Timing checks in `tests/scale.test.ts` are ceilings about 10x the measured values, so a slow CI runner does not fail them.
-- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run and Seeded play. Locally they use the installed Chromium; the deploy workflow installs it first.
+- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run, Survival (time bonuses, resuming a run after a reload, Surrender), Journey and Mosaic (unlocking zones, Continue, progress after a reload) and Seeded play. Locally they use the installed Chromium; the workflows install it first.
+- Every pull request runs the coverage gate, the build and the browser tests (`checks.yml`), without deploying.
 - The deploy workflow (`pages.yml`) runs the coverage gate and the browser tests before publishing; the Android workflow runs the unit tests.
 
 ## Platforms
