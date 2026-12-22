@@ -1,52 +1,54 @@
 :root {
   /*
-   * Theme tokens. These are the Classic theme's values, used until src/theme
+   * Theme tokens. These are the default (Countryside) theme's values, used until src/theme
    * applies the player's theme (it overwrites every one on <html>). Don't edit
    * colours here: edit or add a theme in src/theme/themes/ (guide: classic.ts).
    */
-  --bg: #12141c;
-  --bg-rgb: 18 20 28;
-  --panel: rgba(24, 27, 38, 0.86);
-  --panel-solid: #1a1d29;
-  --panel-solid-rgb: 26 29 41;
-  --line: rgba(255, 255, 255, 0.08);
-  --text: #eef0f7;
-  --text-rgb: 238 240 247;
-  --text-soft: #d4d7e3;
-  --text-soft-rgb: 212 215 227;
-  --text-mute: #c4c8d6;
-  --text-mute-rgb: 196 200 214;
-  --dim: #9aa0b4;
-  --dim-rgb: 154 160 180;
-  --accent: #ffcf6e;
-  --accent-rgb: 255 207 110;
-  --on-accent: #1b1d26;
-  --on-accent-rgb: 27 29 38;
-  --danger: #ff8a7a;
-  --danger-rgb: 255 138 122;
-  --bad: #ff6b6b;
-  --bad-rgb: 255 107 107;
-  --ok: #8ee0a8;
-  --ok-rgb: 142 224 168;
-  --fg: #ffffff;
-  --fg-rgb: 255 255 255;
-  --scrim: #06070b;
-  --scrim-rgb: 6 7 11;
-  --shade: #0a0b10;
-  --shade-rgb: 10 11 16;
-  --shadow: #000000;
-  --shadow-rgb: 0 0 0;
-  --tile: #2a3042;
-  --tile-rgb: 42 48 66;
-  --menu-backdrop: blur(12px) brightness(0.38) saturate(0.8);
-  --art-1: #9fc7f0;
-  --art-2: #f4b6a6;
-  --art-3: #a8dcc0;
-  --art-4: #c9b3ef;
-  --art-5: #f7d58b;
+  --bg: #cdebf7;
+  --bg-rgb: 205 235 247;
+  --panel: rgba(255, 255, 255, 0.95);
+  --panel-solid: #ffffff;
+  --panel-solid-rgb: 255 255 255;
+  --line: rgba(31, 58, 28, 0.16);
+  --text: #1f3a1c;
+  --text-rgb: 31 58 28;
+  --text-soft: #2c4a28;
+  --text-soft-rgb: 44 74 40;
+  --text-mute: #3a5636;
+  --text-mute-rgb: 58 86 54;
+  --dim: #3f5a3c;
+  --dim-rgb: 63 90 60;
+  --accent: #b83222;
+  --accent-rgb: 184 50 34;
+  --on-accent: #ffffff;
+  --on-accent-rgb: 255 255 255;
+  --danger: #a8261a;
+  --danger-rgb: 168 38 26;
+  --bad: #c0281c;
+  --bad-rgb: 192 40 28;
+  --ok: #2e7d32;
+  --ok-rgb: 46 125 50;
+  --fg: #1f3a1c;
+  --fg-rgb: 31 58 28;
+  --scrim: #1f3a1c;
+  --scrim-rgb: 31 58 28;
+  --shade: #e9f5dc;
+  --shade-rgb: 233 245 220;
+  --shadow: #1f3a1c;
+  --shadow-rgb: 31 58 28;
+  --tile: #d8e8b8;
+  --tile-rgb: 216 232 184;
+  --menu-backdrop: blur(12px);
+  --cta: #b83222;
+  --on-cta: #ffffff;
+  --art-1: #84cdea;
+  --art-2: #f7a8b8;
+  --art-3: #8fcb6b;
+  --art-4: #c9b4f2;
+  --art-5: #f5ce57;
   --font-ui: "Nunito Variable", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Fredoka Variable", "Nunito Variable", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
-  color-scheme: dark;
+  --font-display: "Bricolage Grotesque Variable", "Nunito Variable", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 /* hidden always wins over any display rule */
@@ -255,7 +257,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-weight: 800;
   font-size: 15px;
 }
-.primary { background: var(--accent); color: var(--on-accent); width: 100%; }
+.primary { background: var(--cta); color: var(--on-cta); width: 100%; }
 .row { display: flex; gap: 10px; margin-top: 16px; }
 .row .primary { flex: 1; }
 .stats-grid { display: flex; flex-direction: column; }
@@ -923,3 +925,128 @@ body.in-run .confirm-modal, .confirm-modal { background: rgb(var(--scrim-rgb) / 
 .seed-btn:hover { opacity: 1; }
 .seed-btn.copied { color: var(--accent); opacity: 1; }
 .seed-btn.copied svg { display: none; }
+
+/* ---------- main menu: continue the last game ---------- */
+.resume-last { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; margin: 0 0 12px; border-radius: 20px; }
+.resume-last svg { flex: none; }
+.resume-last .style-text { text-align: left; gap: 1px; }
+.resume-name { font-size: 20px; line-height: 1.2; }
+.resume-line { font-size: 14.5px; font-weight: 700; line-height: 1.25; }
+
+/*
+ * ---------- scenes: the illustrated themes (data-scene on <html>, art in src/scenes) ----------
+ * Plain themes never match these rules; there the scene boxes stay empty and hidden.
+ */
+.menu-scene, .scene-banner, .solve-card { display: none; }
+[data-scene] { --edge: rgb(var(--fg-rgb) / 0.32); --cta-edge: color-mix(in srgb, var(--cta) 72%, black); }
+[data-scene='night'] { --edge: #120e28; }
+
+/* raised buttons and cards */
+[data-scene] :is(.icon-btn, .tool-btn, .style-btn, .secondary) { border: 0; background: var(--panel-solid); box-shadow: 0 4px 0 var(--edge); }
+[data-scene] :is(.icon-btn, .tool-btn) { background: var(--panel); backdrop-filter: none; }
+[data-scene] .sheet .secondary { background: color-mix(in srgb, var(--panel-solid) 88%, var(--fg)); }
+[data-scene] :is(.primary, #continue) { background: var(--cta); color: var(--on-cta); box-shadow: 0 5px 0 var(--cta-edge); }
+[data-scene] .primary.danger-btn { background: var(--bad); color: var(--on-accent); box-shadow: 0 5px 0 color-mix(in srgb, var(--bad) 72%, black); }
+[data-scene] :is(.primary, .secondary, .style-btn, .icon-btn, .tool-btn, #continue):active:not(:disabled) { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
+[data-scene] :is(.primary, .secondary) { font-size: 16.5px; min-height: 50px; border-radius: 16px; }
+[data-scene] .solved-pill { background: var(--panel); box-shadow: 0 4px 0 var(--edge); }
+[data-scene] .zone-info .pill { background: var(--panel); color: var(--text); }
+[data-scene] .zone-info .pill.gold { color: var(--accent); }
+[data-scene] #timer.idle { opacity: 0.75; }
+/* the patchwork wordmark, deep enough to read on a light sky */
+[data-scene]:not([data-scene='night']) :is(.mz0, .mz1, .mz2, .mz4) { filter: brightness(0.55) saturate(1.5); }
+[data-scene='night'] .hm-word { font-size: 11px; }
+/* the solve card takes the place of the zoom buttons for a moment */
+body:has(.solve-card.show) :is(.zoom-stack, .tool-btn.easier) { visibility: hidden; }
+[data-scene] .hud-top { background: linear-gradient(var(--bg) 40%, transparent); }
+[data-scene] .zoom-stack { gap: 12px; }
+[data-scene] .sheet { border: 0; border-radius: 26px; box-shadow: 0 7px 0 var(--edge); }
+[data-scene] .modal { backdrop-filter: none; }
+[data-scene] body.in-run .modal { background: var(--scrim); }
+[data-scene] .stat { padding: 9px 6px; }
+[data-scene] :is(.stat-k, .stat-v) { font-size: 16.5px; }
+[data-scene] .seed-btn { opacity: 1; font-size: 13px; }
+
+/* menu */
+[data-scene] .menu { background: none; }
+[data-scene] .menu-scene { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); }
+.menu-scene svg { width: 100%; height: 100%; display: block; }
+/* pages with text on them get a calm ground */
+[data-scene] .menu:not([data-screen='home']) .menu-scene::after { content: ''; position: absolute; inset: 0; background: rgb(var(--shade-rgb) / 0.9); }
+[data-scene] .menu[data-screen='home'] .menu-inner { margin: 0; padding-top: clamp(0px, 4vh, 38px); }
+[data-scene] :is(.menu-logo, .menu-tag) { display: none; }
+[data-scene] .menu-title { font-size: clamp(42px, 13vw, 54px); color: var(--text); margin-bottom: clamp(60px, 27.5vh, 270px); }
+[data-scene='night'] .menu-title { font-size: clamp(36px, 10.5vw, 46px); margin-bottom: clamp(60px, 26vh, 256px); }
+[data-scene='countryside'] .menu-title span, [data-scene='toybox'] .menu-title span { color: inherit; }
+[data-scene] .style-list { margin-top: 0; }
+[data-scene] .style-btn { padding: 12px 16px; border-radius: 20px; backdrop-filter: none; }
+[data-scene] .style-btn svg { box-sizing: content-box; padding: 9px; border-radius: 13px; background: var(--chip, transparent); color: var(--chip-ink, var(--dim)); }
+[data-scene] .style-list .style-btn { --chip-ink: var(--board-ink); }
+[data-scene] .style-btn[data-style='infinity'] { --chip: var(--art-3); }
+[data-scene] .style-btn[data-style='timeattack'] { --chip: var(--art-5); }
+[data-scene] .style-btn[data-style='survival'] { --chip: var(--art-2); }
+[data-scene] .style-line { font-size: 14.5px; color: var(--text-soft); }
+[data-scene] .menu-pair { display: flex; gap: 12px; }
+[data-scene] .menu-pair .style-btn { flex: 1; justify-content: center; gap: 4px; padding: 5px 12px; }
+[data-scene] :is(.mode-tile, .run-panel) { background: var(--panel-solid); backdrop-filter: none; }
+@media (max-height: 700px) {
+  [data-scene] .menu-title { margin-bottom: 28px; }
+}
+
+/* pictures on the sheets */
+[data-scene] .sheet.pinned { padding-top: 0; }
+[data-scene] .scene-banner { display: block; flex: 0 1 130px; min-height: 0; margin: 0 -22px 16px; overflow: hidden; }
+.scene-banner svg { width: 100%; height: 100%; display: block; }
+@media (max-height: 620px) {
+  [data-scene] .scene-banner { display: none; }
+  [data-scene] .sheet.pinned { padding-top: 22px; }
+}
+.results-art { margin: 0 -8px 12px; }
+.results-art svg { width: 100%; max-height: 32vh; display: block; }
+
+/* solve card */
+[data-scene] .solve-card {
+  display: block;
+  position: fixed;
+  z-index: 6; /* above the board and its buttons, beneath the menu and every sheet */
+  left: 50%;
+  bottom: calc(36px + env(safe-area-inset-bottom));
+  width: min(330px, calc(100vw - 48px));
+  padding: 14px 16px 16px;
+  border-radius: 26px;
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: 0 6px 0 var(--edge);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 30px) scale(0.94);
+  transition: opacity 0.2s, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), visibility 0s 0.2s;
+}
+[data-scene] .solve-card.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0.12s, 0.12s, 0s; }
+.solve-title { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.15; }
+[data-scene='night'] .solve-title { font-size: 22px; color: var(--accent); }
+.solve-sub { font-weight: 700; font-size: 16.5px; line-height: 1.4; margin-top: 2px; }
+.solve-sub .pill-row { justify-content: center; margin-top: 6px; }
+
+/* picker previews of the raised pieces */
+.theme-card:is([data-style='field'], [data-style='block']) .tc-piece { box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.22); }
+.theme-card[data-style='window'] .tc-piece { box-shadow: inset 0 8px 0 rgb(255 255 255 / 0.22); }
+
+.sc-sway { animation: sc-sway 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.sc-spin { animation: sc-spin 11s linear infinite; }
+.sc-ride { animation: sc-ride 6s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.sc-drift { animation: sc-drift 24s ease-in-out infinite alternate; }
+.sc-glow { animation: sc-glow 3.4s ease-in-out infinite; }
+.sc-hop { animation: sc-hop 2.4s ease-in-out infinite; }
+@keyframes sc-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+@keyframes sc-ride { from { transform: translateX(-420px); } to { transform: none; } }
+@keyframes sc-drift { to { transform: translateX(24px); } }
+@keyframes sc-glow { 0%, 100% { opacity: 0.86; } 50% { opacity: 1; } }
+@keyframes sc-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sc-sway, .sc-spin, .sc-ride, .sc-drift, .sc-glow, .sc-hop { animation: none; }
+  [data-scene] .solve-card { transition: none; }
+}

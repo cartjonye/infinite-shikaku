@@ -78,6 +78,7 @@ import { World } from './world';
 import { allThemes, applyTheme, currentTheme, loadThemeFonts, onThemeChange, saveThemeId, type Theme } from './theme';
 import { ZoneCache } from './zones';
 import { pacing } from './pacing';
+import { SCENES } from './scenes';
 import { scheduleFit } from './fit';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
@@ -286,6 +287,7 @@ function startPinch() {
 
 canvas.addEventListener('pointerdown', (e) => {
   if (!inGame || countdownActive || runPhase === 'over') return;
+  if (moveOn) return moveOn(); // a tap while a solved board celebrates goes to the next one
   canvas.setPointerCapture(e.pointerId);
   const p = localPos(e);
   ptrs.set(e.pointerId, p);
@@ -502,10 +504,9 @@ function onSolved(z: Zone) {
     save.seenSizes.push(bigger.size);
     revealExpansion(bigger);
   } else {
-    toast(
-      `Solved in ${fmt(ms)}`,
-      allTimeBest ? { pill: `All-time best ${z.size}×${z.size}` } : isBest ? { pill: `Best ${z.size}×${z.size} yet` } : undefined,
-    );
+    const best = allTimeBest ? `All-time best ${z.size}×${z.size}` : isBest ? `Best ${z.size}×${z.size} yet` : undefined;
+    if (scene()) showSolveCard(ms, z, best);
+    else toast(`Solved in ${fmt(ms)}`, best ? { pill: best } : undefined);
   }
   saveNow();
   if (navigator.vibrate) {
@@ -515,6 +516,25 @@ function onSolved(z: Zone) {
       /* ignore */
     }
   }
+}
+
+/** The illustrated theme's scene, or null in a plain theme. */
+const scene = () => {
+  const id = currentTheme().scene;
+  return id ? SCENES[id] : null;
+};
+const solveCard = $('#solve-card');
+let solveCardTimer: number | undefined;
+/** Illustrated themes: the solve card under the board, in place of the plain toast. */
+function showSolveCard(ms: number, z: Zone, best?: string) {
+  solveCard.querySelector('.solve-title')!.textContent = scene()!.solved;
+  solveCard.querySelector('.solve-sub')!.innerHTML = `Solved in ${fmt(ms)} · ${area(z.size * z.size)} cleared${best ? `<div class="pill-row">${pills([[best, 'gold']])}</div>` : ''}`;
+  solveCard.classList.add('show');
+  window.clearTimeout(solveCardTimer);
+  solveCardTimer = window.setTimeout(hideSolveCard, 2600);
+}
+function hideSolveCard() {
+  solveCard.classList.remove('show');
 }
 
 /** First time a bigger zone size unlocks: banner, then pan (never zoom) to it. */
@@ -1032,6 +1052,8 @@ async function makeLayout(d: SaveData): Promise<WorldLayout> {
 
 function setSession(L: WorldLayout, d: SaveData, persisted: boolean) {
   zones.dispose();
+  moveOn = null;
+  hideSolveCard();
   stopCam();
   ptrs.clear();
   mode = { kind: 'none' };
@@ -1066,6 +1088,9 @@ function prepareAfter(z: Zone) {
   if (after) zones.request(after);
 }
 
+/** Set while a solved Singles level is celebrated: goes to the next level right away. */
+let moveOn: (() => void) | null = null;
+
 /** Singles: after a solve, slide the next level in and fit it (each level can be a new size). */
 function nextSingle(newlyOpen: Zone[]) {
   const L = layout;
@@ -1074,9 +1099,12 @@ function nextSingle(newlyOpen: Zone[]) {
   zones.request(next, true);
   prepareAfter(next);
   // Time Attack and Survival move on four times faster than Infinity (see pacing.ts)
-  const { pause, slide: SLIDE_MS } = pacing(!!run);
-  window.setTimeout(() => {
+  const { pause, slide: SLIDE_MS } = pacing(!!run, !!scene());
+  const go = () => {
+    window.clearTimeout(timer);
+    if (moveOn === go) moveOn = null;
     if (layout !== L || !inGame) return;
+    hideSolveCard();
     // a plain slide: the camera glides straight to the next level while the finished one
     // fades out and the next one fades in, so nothing pops on wide screens
     L.slideTo(L.levelOf(next), performance.now(), SLIDE_MS);
@@ -1088,7 +1116,9 @@ function nextSingle(newlyOpen: Zone[]) {
       L.endSlide();
       dirty = true;
     }, SLIDE_MS + 50);
-  }, pause);
+  };
+  const timer = window.setTimeout(go, pause);
+  if (!run) moveOn = go;
 }
 
 async function startSession(d: SaveData, o: { seeded?: boolean } = {}) {
@@ -1367,6 +1397,12 @@ function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof g
     : sizes.length
       ? ''
       : '<p class="muted">No Shikaku cleared this time. Go again?</p>';
+  // a picture of exactly the zones this run solved, in the illustrated themes
+  const cleared = sizes.flatMap((n) => Array<number>(r.bySize[n]).fill(n));
+  const s = scene();
+  const art = $('#results-art');
+  art.hidden = !s || !cleared.length;
+  art.innerHTML = s && cleared.length ? s.results(cleared) : '';
   resultsModal.hidden = false;
   scheduleFit();
 }
@@ -1427,6 +1463,7 @@ let menuPage: 'profile' | 'seeded' | null = null;
 const MENU_SCREENS = ['#menu-home', '#menu-style', '#menu-profile', '#menu-seeded'];
 function showScreen(id: string) {
   for (const s of MENU_SCREENS) $(s).hidden = s !== id;
+  menuEl.dataset.screen = id.slice(6); // '#menu-home' → 'home'
   menuStatus('');
   menuEl.scrollTop = 0;
   scheduleFit();
@@ -1461,8 +1498,36 @@ function ago(t: number) {
 function showHome() {
   menuStyle = null;
   menuPage = null;
+  renderResumeLast();
   showScreen('#menu-home');
 }
+
+/** The Infinity save played last, in any mode. */
+function lastPlayed(): { mode: ModeId; opts: ModeOptions; text: [string, string] } | null {
+  const [last] = (Object.keys(MODE_NAMES) as ModeId[])
+    .flatMap((mode) => savedOptions(mode).map((x) => ({ mode, ...x })))
+    .sort((a, b) => b.summary.lastPlayed - a.summary.lastPlayed);
+  if (!last) return null;
+  const { mode, opts } = last;
+  const solved = last.summary.zonesSolved;
+  const text: [string, string] =
+    MODE_FAMILY[mode] === 'singles' ? [`Continue level ${solved + 1}`, modeName(mode, opts)] : [`Continue ${MODE_NAMES[mode]}`, `${solved} solved`];
+  return { mode, opts, text };
+}
+const resumeLast = $('#btn-resume-last');
+/** Main menu: one tap back into the last Infinity game. Hidden until there is one. */
+function renderResumeLast() {
+  const last = lastPlayed();
+  resumeLast.hidden = !last;
+  if (!last) return;
+  resumeLast.querySelector('.resume-name')!.textContent = last.text[0];
+  resumeLast.querySelector('.resume-line')!.textContent = last.text[1];
+}
+resumeLast.addEventListener('click', () => {
+  const last = lastPlayed();
+  const d = last && loadSave(last.mode, last.opts);
+  if (d) startSession(d);
+});
 
 function showStyle(style: PlayStyle) {
   menuStyle = style;
@@ -1740,9 +1805,16 @@ function renderProfile() {
   renderThemePicker();
 }
 
+/** The illustrated theme's pictures behind the menu and on the pause sheets; empty in a plain theme. */
+function renderScene() {
+  const s = scene();
+  $('#menu-scene').innerHTML = s ? s.menu() : '';
+  document.querySelectorAll('.scene-banner').forEach((el) => (el.innerHTML = s ? s.pause() : ''));
+}
 /** Redraw the art on screen in the current theme: the logo, the open mode sheet, the mode cards. */
 function refreshArt() {
   $('#menu-logo').innerHTML = brandArt();
+  renderScene();
   if (!modeSheet.hidden) $('#mode-sheet-art').innerHTML = modeArt(sheetMode);
   if (menuStyle === 'infinity') renderInfinity();
   else if (menuStyle) renderRunPanel();
@@ -1947,8 +2019,10 @@ onResize();
 // the first time: build the profile from the existing saves, before any can be deleted
 loadProfile();
 // start on the menu over an idle backdrop
+renderer.onArt = () => (dirty = true);
 setSession(layout, save, false);
 $('#menu-logo').innerHTML = brandArt();
+renderScene();
 showHome();
 menuEl.hidden = false;
 requestAnimationFrame(frame);

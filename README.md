@@ -42,14 +42,14 @@ Mosaic details:
 
 ## Play styles
 
-The main menu offers three play styles, each with a one-line summary under its name, and below them two smaller entries, **Profile** and **Seeded**. Each play style shows the four modes as animated cards, Singles on top and World below.
+Once there is a saved Infinity game, the main menu opens with **Continue**, which goes straight back to the one played last. The menu offers three play styles, each with a one-line summary under its name, and below them two smaller entries, **Profile** and **Seeded**. Each play style shows the four modes as animated cards, Singles on top and World below.
 
 - **Infinity**: tap a card for its sheet with **Continue** or **New** (Classic asks for a difficulty, Focused for a size). One save per mode.
 - **Time Attack**: clear as much area as possible in 2, 5 or 10 minutes, in a fresh game of the chosen mode. Not saved; personal bests are kept per mode, option and length.
 - **Area** (m², 1 cell = 1 m) counts every solved zone plus every cell covered by a rectangle on an unsolved one, right or wrong, so a zone left almost solved when the clock runs out still earns most of its area. Survival time bonuses still need a whole solve.
 - **Survival**: every solved zone adds time, read from the fixed matrix `SURVIVAL_BONUS_S` in `src/runs.ts` (grid size × run step; a step is three zones, and the last column applies from zone 73), times 0.75 to 1.5 depending on how challenging the puzzle was for its size (`challengeFactor`). 6×6 goes from 30 s to 6 s, 24×24 from 240 s to 120 s. A run starts with 3× the first grid's first bonus (`SURVIVAL_START_S`): 90 s on a 6×6 start, up to 12:00 on Focused 24×24. A run in progress is saved per mode and option. Surrender ends the run with the time survived counted.
 
-In Time Attack and Survival the game moves on four times faster after a solve than in Infinity: a solved level pauses 150 ms instead of 600 ms, slides to the next in 188 ms instead of 750 ms, and Continue glides to the next zone in 163 ms instead of 650 ms (`src/pacing.ts`).
+In Time Attack and Survival the game moves on four times faster after a solve than in Infinity: a solved level pauses 150 ms instead of 600 ms (2,200 ms in an illustrated theme), slides to the next in 188 ms instead of 750 ms, and Continue glides to the next zone in 163 ms instead of 650 ms (`src/pacing.ts`).
 
 Run logic lives in `src/runs.ts`.
 
@@ -88,11 +88,14 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 ## Themes
 
-Six themes ship, picked under **Theme** on the Profile screen:
+Nine themes ship, picked under **Theme** on the Profile screen:
 
 | Theme | Look | Fonts (interface / titles / board numbers) | Pieces |
 |---|---|---|---|
-| **Classic** (default) | Dark slate, gold accent, pastel pieces | Nunito / Fredoka / Nunito | flat, rounded |
+| **Countryside** (default) | Illustrated: farm fields, a train, animals on solved boards | Nunito / Bricolage Grotesque / Nunito | fields |
+| **Toybox** | Illustrated: glossy toy blocks with faces | Rubik / Lilita One / Rubik | blocks |
+| **Night windows** | Illustrated: a city at night, windows lighting up | Outfit / Unbounded / Outfit | windows |
+| **Classic** | Dark slate, gold accent, pastel pieces | Nunito / Fredoka / Nunito | flat, rounded |
 | **Paper** | Light, warm off-white, burnt-orange accent | Nunito / Fredoka / Nunito | flat, rounded |
 | **Neon** | Near-black, cyan accent, saturated pieces | Lexend / Orbitron / Lexend | glowing |
 | **Washi** | Indigo and cream, traditional Japanese colours | M PLUS Rounded 1c / Dela Gothic One / M PLUS Rounded 1c | flat, softer corners |
@@ -100,6 +103,8 @@ Six themes ship, picked under **Theme** on the Profile screen:
 | **High contrast** | Black and white, yellow accent, colour-blind-safe pieces, 7:1 text | Atkinson Hyperlegible | outlined |
 
 One `Theme` object drives everything: the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name. The brand follows too: the logo and the loading mark take the theme's art colours, corner radius and piece style (square blocks in Tetromino, a glow in Neon), the browser-tab icon is redrawn in the theme, and the next launch's loading screen already shows it. The installed Android app icon is a fixed image.
+
+**Scenes.** The three illustrated themes set `scene`, which names a module in `src/scenes/`. A scene is original SVG written in code: the picture behind the menu and the Singles board, the banner on the pause sheets, the results picture (the zones the run solved), a texture for each piece colour and the small figures that appear when a board is solved. The board turns these into bitmaps once per size (`src/scenes/raster.ts`). In Infinity a solved Singles level celebrates for 2.2 seconds before the next one slides in, and a tap moves on at once; runs keep their quick pace. Animations stop when the device asks for reduced motion. Plain themes have no `scene` and draw none of this.
 
 Theme fonts differ a lot in width, so text never relies on a font's size to fit: single-line titles, mode names and the HUD wordmark shrink to fit their space (`src/fit.ts`; the wordmark may take two lines), clue numbers on the board are sized to stay within their cell, and below 340 px wide the HUD moves the timer to a second row.
 
@@ -131,7 +136,7 @@ The few phone-only pieces sit behind a platform check and do nothing on the web:
 
 - `src/kv.ts`: storage. The web uses localStorage. The apps use native storage (Capacitor Preferences), because iOS may clear a WebView's localStorage. Native keys are loaded into memory once at startup (`src/boot.ts`), so the game still reads synchronously.
 - `src/native.ts`: the Android back button (close a dialog, otherwise pause, otherwise step back in the menu, otherwise leave the app) and a save when the app goes to the background.
-- `capacitor.config.ts`: app id `com.infiniteshikaku.app` (permanent once published), edge-to-edge layout with dark system bars. The CSS already pads with `env(safe-area-inset-*)`.
+- `capacitor.config.ts`: app id `com.infiniteshikaku.app` (permanent once published), edge-to-edge layout. The status-bar icons turn light or dark with the theme (`src/native.ts`). The CSS already pads with `env(safe-area-inset-*)`.
 
 ### Android
 

@@ -54,6 +54,8 @@ export function themeCssVars(t: Theme): Record<string, string> {
     const p = parseColour(val);
     if (p && p[3] === 1) v[`--${kebab(k)}-rgb`] = channels(val);
   }
+  v['--cta'] = t.ui.cta ?? t.ui.accent;
+  v['--on-cta'] = t.ui.onCta ?? t.ui.onAccent;
   t.art.forEach((c, i) => (v[`--art-${i + 1}`] = c));
   // the art's outline piece style draws in the board's ink
   v['--board-ink'] = t.board.ink;
@@ -121,6 +123,9 @@ export function applyTheme(id: string): Theme {
     for (const [k, val] of Object.entries(themeCssVars(t))) root.style.setProperty(k, val);
     root.dataset.theme = t.id;
     // art (logo, loading mark, mode cards) echoes the board's piece style; see style.css
+    // the illustrated themes (src/scenes) share their own button and dialog styling
+    if (t.scene) root.dataset.scene = t.scene;
+    else delete root.dataset.scene;
     root.dataset.pieceStyle = t.board.pieceStyle;
     root.style.colorScheme = t.dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.ui.bg);
