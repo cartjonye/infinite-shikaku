@@ -16,7 +16,7 @@ import { rectArea, type Rect } from './types';
  * Bump it whenever stored data changes shape or old worlds would generate differently.
  */
 export const PREFIX = KEY_PREFIX;
-export const SCHEMA = 'a1';
+export const SCHEMA = 'a2';
 const SCHEMA_KEY = `${PREFIX}schema`;
 export const SAVE_VERSION = SCHEMA;
 /** The app version (package.json) that is running now. */
@@ -279,7 +279,7 @@ export function savedOptions(mode: ModeId): { opts: ModeOptions; summary: SaveSu
 }
 
 // ---------- seed codes ----------
-// (schema)(mode, 2 chars)(option, 2 chars)_(seed in base 36), e.g. a1CLHA_1K9ZQ3.
+// (schema)(mode, 2 chars)(option, 2 chars)_(seed in base 36), e.g. a2CLHA_1K9ZQ3.
 // Everything before "_" is readable at a glance; the part after it is the world seed.
 // The schema is a stage letter plus a number (a1); older codes used a plain number (6).
 const MODE_CODES: Record<ModeId, string> = { classic: 'CL', focused: 'FC', journey: 'JO', mosaic: 'MO' };
@@ -292,7 +292,7 @@ export function seedCode(d: { mode: ModeId; seed: number; size?: number; difficu
 }
 
 export interface ParsedSeed {
-  /** the schema the code was made with, lowercase: 'a1', or a legacy number such as '6' */
+  /** the schema the code was made with, lowercase: 'a2', or a legacy number such as '6' */
   version: string;
   mode: ModeId;
   opts: ModeOptions;

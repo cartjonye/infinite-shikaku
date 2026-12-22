@@ -40,7 +40,7 @@ describe('kv in the native app', () => {
     useStorage(ls);
     const { store, data, calls } = fakeNative({
       'infinite-shikaku:save': '{"x":1}',
-      'infinite-shikaku:schema': 'a1',
+      'infinite-shikaku:schema': 'a2',
       'other-app:key': 'nope',
     });
     await initKv(store);

@@ -1,7 +1,12 @@
 /**
  * Deterministic zone generator. Every zone (zx, zy) of a world seed always
- * produces the same uniquely-solvable puzzle; difficulty grows with distance.
+ * produces the same uniquely-solvable puzzle.
+ *
+ * World zones grow with distance (difficultyFor). Singles levels ask for a target
+ * challenge instead: the same generator makes a puzzle, then tuneClues moves its numbers
+ * inside their rectangles until the rating is close enough.
  */
+import { rate, type Tier } from './rating';
 import { hashInts, mulberry32, pickWeighted, randInt, type Rng } from './rng';
 import { solve } from './solver';
 import type { Clue, Puzzle, Rect } from './types';
@@ -123,6 +128,8 @@ export interface ZoneSpec {
   depth: number;
   /** seed by this id instead of position (Singles levels) */
   seedId?: number;
+  /** make the puzzle this challenging (see rating.ts) instead of leaving it to depth */
+  challenge?: number;
 }
 
 function attemptSeed(worldSeed: number, z: ZoneSpec, attempt: number) {
@@ -130,7 +137,73 @@ function attemptSeed(worldSeed: number, z: ZoneSpec, attempt: number) {
   return hashInts(worldSeed, z.x0, z.y0, z.size * 7919 + attempt, 2);
 }
 
+/** Targeted puzzles all use this depth: a middling mix of piece sizes, solvable without search. */
+const TARGET_DEPTH = 9;
+/** Close enough to the target, as a share of it. */
+export const TARGET_TOLERANCE = 0.08;
+/** Partitions tried, and ratings spent on each. Big grids rate slowly, so they get fewer. */
+const TARGET_PARTITIONS = 3;
+const ratingBudget = (size: number) => (size <= 10 ? 250 : size <= 12 ? 200 : size <= 16 ? 120 : 60);
+
+/** The hardest kind of step a puzzle of this challenge may need: what-ifs only near the top. */
+export const tierCap = (challenge: number): Tier => (challenge < 3.5 ? 2 : challenge < 9 ? 3 : 4);
+
+/**
+ * Move numbers inside their rectangles, one at a time, keeping each move that brings the
+ * rating no further from the target. The rating only finishes puzzles with exactly one
+ * solution, so uniqueness is kept. Returns null if no version was solvable within the cap.
+ */
+function tuneClues(rng: Rng, p: Puzzle, target: number): { clues: Clue[]; challenge: number; miss: number } | null {
+  const cap = tierCap(target);
+  const measure = (clues: Clue[]) => {
+    const r = rate(clues, p.size, cap);
+    return { ...r, miss: r.solved ? Math.abs(r.challenge - target) : Infinity };
+  };
+  let clues = p.clues;
+  let best = measure(clues);
+  for (let k = 1; k < ratingBudget(p.size) && best.miss > target * TARGET_TOLERANCE; k++) {
+    let i = randInt(rng, 0, clues.length - 1);
+    // too hard: usually pick on a number that needed more than an obvious step
+    if ((!best.solved || best.challenge > target) && rng() < 0.7) {
+      const hard = best.tiers.flatMap((t, j) => (t === 1 ? [] : [j]));
+      if (hard.length) i = hard[randInt(rng, 0, hard.length - 1)];
+    }
+    const q = p.solution[i];
+    const moved = { r: q.r + randInt(rng, 0, q.h - 1), c: q.c + randInt(rng, 0, q.w - 1), v: clues[i].v };
+    if (moved.r === clues[i].r && moved.c === clues[i].c) continue;
+    const next = clues.slice();
+    next[i] = moved;
+    const got = measure(next);
+    if (got.miss > best.miss) continue;
+    // both unsolved: prefer the one that gets further
+    if (!got.solved && got.challenge > best.challenge) continue;
+    clues = next;
+    best = got;
+  }
+  return best.solved ? { clues, challenge: best.challenge, miss: best.miss } : null;
+}
+
 export function generateZone(worldSeed: number, z: ZoneSpec): Puzzle {
+  const { challenge: target } = z;
+  if (target === undefined) return generateByDepth(worldSeed, z);
+  let best: Puzzle | null = null;
+  let bestMiss = Infinity;
+  for (let k = 0; k < TARGET_PARTITIONS && bestMiss > target * TARGET_TOLERANCE; k++) {
+    const seed = hashInts(worldSeed, 0x7a26, k);
+    const base = generateByDepth(seed, { ...z, depth: TARGET_DEPTH });
+    const tuned = tuneClues(mulberry32(attemptSeed(seed, z, -1)), base, target);
+    if (tuned && tuned.miss < bestMiss) {
+      best = { ...base, clues: tuned.clues, challenge: tuned.challenge };
+      bestMiss = tuned.miss;
+    }
+  }
+  if (best) return best;
+  // never solvable within the cap (not seen in practice): an untuned puzzle, still unique
+  const base = generateByDepth(worldSeed, { ...z, depth: TARGET_DEPTH });
+  return { ...base, challenge: rate(base.clues, base.size).challenge };
+}
+
+function generateByDepth(worldSeed: number, z: ZoneSpec): Puzzle {
   const n = z.size;
   const base = difficultyFor(z.depth, n);
   for (let attempt = 0; attempt < 4000; attempt++) {

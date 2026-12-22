@@ -8,17 +8,19 @@ import {
   createClassicLayout,
   createFocusedLayout,
   zoneByKey,
+  zoneSpec,
 } from '../src/layouts';
+import { CHALLENGE_RANGE } from '../src/rating';
 import { solve } from '../src/solver';
 import { freshSave } from '../src/storage';
 import { World } from '../src/world';
 
 describe('Singles: Classic', () => {
   it('follows each 10-level pattern and repeats it', () => {
-    expect(CLASSIC_PATTERNS.easy).toEqual([6, 6, 8, 6, 6, 8, 6, 6, 8, 10]);
-    expect(CLASSIC_PATTERNS.medium).toEqual([8, 8, 10, 8, 12, 8, 8, 10, 10, 12]);
-    expect(CLASSIC_PATTERNS.hard).toEqual([10, 10, 12, 12, 15, 16, 12, 15, 16, 18]);
-    expect(CLASSIC_PATTERNS.expert).toEqual([15, 15, 16, 18, 20, 15, 16, 18, 20, 24]);
+    expect(CLASSIC_PATTERNS.easy).toEqual([6, 6, 8, 6, 8, 6, 6, 8, 8, 8]);
+    expect(CLASSIC_PATTERNS.medium).toEqual([8, 8, 10, 8, 10, 8, 8, 10, 10, 10]);
+    expect(CLASSIC_PATTERNS.hard).toEqual([10, 10, 12, 10, 12, 10, 10, 12, 12, 12]);
+    expect(CLASSIC_PATTERNS.expert).toEqual([12, 12, 15, 12, 15, 12, 12, 15, 15, 15]);
     for (const d of DIFFICULTIES) {
       const L = createClassicLayout(d);
       expect(L.mode).toBe('classic');
@@ -60,10 +62,14 @@ describe('Singles: Classic', () => {
   it('every level is uniquely solvable and gets harder each cycle', () => {
     for (const d of DIFFICULTIES) {
       const L = createClassicLayout(d);
-      expect(L.depthFor(L.levelZone(11))).toBeGreaterThan(L.depthFor(L.levelZone(1)));
+      const challenge = (n: number) => L.challengeFor!(L.levelZone(n));
+      expect(challenge(11)).toBeGreaterThan(challenge(1));
+      // each loop eases off at level 6 and peaks at level 10
+      expect(challenge(6)).toBeLessThan(challenge(5));
+      for (let n = 1; n < 10; n++) expect(challenge(10)).toBeGreaterThan(challenge(n));
       for (const n of [1, 5, 10, 11]) {
         const z = L.levelZone(n);
-        const p = generateZone(77, { x0: z.x0, y0: z.y0, size: z.size, depth: L.depthFor(z), seedId: z.seedId });
+        const p = generateZone(77, zoneSpec(L, z));
         expect(solve(p.clues, z.size, z.size, 2).count).toBe(1);
       }
     }
@@ -71,14 +77,21 @@ describe('Singles: Classic', () => {
 });
 
 describe('Singles: Focused', () => {
-  it('every level is the chosen size and each is a little harder', () => {
+  it('every level is the chosen size, climbing loop by loop within what the size allows', () => {
     for (const size of FOCUSED_SIZES) {
       const L = createFocusedLayout(size);
       expect(L.mode).toBe('focused');
       for (let n = 1; n <= 15; n++) {
         expect(L.levelZone(n).size).toBe(size);
-        if (n > 1) expect(L.depthFor(L.levelZone(n))).toBeGreaterThan(L.depthFor(L.levelZone(n - 1)));
       }
+      const challenge = (n: number) => L.challengeFor!(L.levelZone(n));
+      const { min, max } = CHALLENGE_RANGE[size];
+      for (let n = 1; n <= 80; n++) {
+        expect(challenge(n)).toBeGreaterThanOrEqual(min);
+        expect(challenge(n)).toBeLessThanOrEqual(max);
+        if (n > 10) expect(challenge(n)).toBeGreaterThanOrEqual(challenge(n - 10));
+      }
+      expect(challenge(50)).toBe(max);
     }
   });
 
@@ -100,7 +113,7 @@ describe('Singles: keys, seeds and the level slide', () => {
   it('seeds each level by its number, so its board position never changes its puzzle', () => {
     const L = createFocusedLayout(8);
     const z = L.levelZone(5);
-    const spec = { size: z.size, depth: L.depthFor(z), seedId: z.seedId };
+    const spec = { size: z.size, depth: L.depthFor(z), seedId: z.seedId, challenge: 5 };
     expect(generateZone(9, { ...spec, x0: z.x0, y0: z.y0 })).toEqual(generateZone(9, { ...spec, x0: 999, y0: -42 }));
   });
 

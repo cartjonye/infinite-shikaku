@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateZone } from '../src/generator';
-import { createFocusedLayout, createJourneyLayout, type Zone } from '../src/layouts';
+import { zoneSpec, createFocusedLayout, createJourneyLayout, type Zone } from '../src/layouts';
 import type { Puzzle } from '../src/types';
 import { ZoneCache } from '../src/zones';
 
 const L = createJourneyLayout();
 const zoneN = (i: number): Zone => L.zoneAtCell(6 * (i % 20), 6 * Math.floor(i / 20));
 const fakePuzzle = (key: string): Puzzle => ({ size: 6, clues: [{ r: 0, c: 0, v: 36 }], solution: [{ r: 0, c: 0, w: 6, h: 6 }], needsSearch: false, key } as any);
-const real = (seed: number, z: Zone) => generateZone(seed, { x0: z.x0, y0: z.y0, size: z.size, depth: L.depthFor(z), seedId: z.seedId });
+const real = (seed: number, z: Zone) => generateZone(seed, zoneSpec(L, z));
 
 /** A stand-in Web Worker: records what it is sent; the test answers by hand. */
 class FakeWorker {

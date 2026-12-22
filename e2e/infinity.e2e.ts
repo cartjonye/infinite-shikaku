@@ -7,7 +7,7 @@ test('first launch: menu, guides, solve level 1, and Continue after a reload', a
   await boot(page);
   // storage is stamped with the schema and the app version
   const fresh = await storage(page);
-  expect(fresh['infinite-shikaku:schema']).toBe('a1');
+  expect(fresh['infinite-shikaku:schema']).toBe('a2');
   expect(fresh['infinite-shikaku:version']).toBe('0.1.0');
 
   await newClassic(page, 'easy');
@@ -25,8 +25,8 @@ test('first launch: menu, guides, solve level 1, and Continue after a reload', a
     .poll(async () => (await storage(page))['infinite-shikaku:infinity:classic-easy']?.solved)
     .toEqual(['L1']);
   const saved = (await storage(page))['infinite-shikaku:infinity:classic-easy'];
-  expect(saved).toMatchObject({ v: 'a1', appVersion: '0.1.0', mode: 'classic', difficulty: 'easy', seenHelp: true });
-  expect((await storage(page))['infinite-shikaku:profile']).toMatchObject({ v: 'a1', zonesSolved: 1 });
+  expect(saved).toMatchObject({ v: 'a2', appVersion: '0.1.0', mode: 'classic', difficulty: 'easy', seenHelp: true });
+  expect((await storage(page))['infinite-shikaku:profile']).toMatchObject({ v: 'a2', zonesSolved: 1 });
 
   await page.reload();
   await boot(page);

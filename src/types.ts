@@ -20,6 +20,8 @@ export interface Puzzle {
   /** solution[i] is the rectangle belonging to clues[i] */
   solution: Rect[];
   needsSearch: boolean;
+  /** thinking needed per number (see rating.ts); set on puzzles made to a target */
+  challenge?: number;
 }
 
 export const rectArea = (q: Rect) => q.w * q.h;

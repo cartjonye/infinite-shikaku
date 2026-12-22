@@ -5,6 +5,7 @@
  */
 import { kv } from './kv';
 import { classicLevelSize, type Difficulty, type ModeId } from './layouts';
+import { CHALLENGE_RANGE } from './rating';
 import { PREFIX, modeVariant, reviveSave, type ModeOptions, type SaveData, type SizeStats } from './storage';
 
 export type RunStyle = 'timeattack' | 'survival';
@@ -16,6 +17,7 @@ export const TA_MINUTES = [2, 5, 10];
  * Each row runs in a straight line from its first value to its floor: 6×6 goes from
  * 30 s to 6 s, 24×24 from 240 s to 120 s. Big grids keep more of their value, so they
  * pay off late in a run too, but early ones are still worth the most.
+ * These are for a puzzle of its size's usual challenge; see challengeFactor.
  */
 // prettier-ignore
 export const SURVIVAL_BONUS_S: Record<number, readonly number[]> = {
@@ -48,10 +50,20 @@ export const SURVIVAL_START_MS = SURVIVAL_START_S[6] * 1000;
 /** Which column of the matrix the n-th zone of a run (1-based) uses. */
 export const survivalStep = (n: number) => Math.min(SURVIVAL_STEPS - 1, Math.floor((Math.max(1, n) - 1) / 3));
 
-/** Time added for solving the n-th zone of a run, of the given grid size. */
-export function survivalBonusMs(size: number, n: number): number {
+/** Harder puzzles take longer, so they pay more: the bonus follows challenge, from 0.75x to 1.5x. */
+export function challengeFactor(size: number, challenge?: number): number {
+  const range = CHALLENGE_RANGE[size];
+  if (challenge === undefined || !range) return 1;
+  return Math.min(1.5, Math.max(0.75, challenge / range.usual));
+}
+
+/**
+ * Time added for solving the n-th zone of a run, of the given grid size, in whole seconds.
+ * Without a challenge (see rating.ts) it is the matrix value itself.
+ */
+export function survivalBonusMs(size: number, n: number, challenge?: number): number {
   const row = SURVIVAL_BONUS_S[size] ?? SURVIVAL_BONUS_S[6];
-  return row[survivalStep(n)] * 1000;
+  return Math.round(row[survivalStep(n)] * challengeFactor(size, challenge)) * 1000;
 }
 
 /** The size of the first grid a run in this mode starts on. */
@@ -103,8 +115,8 @@ export function newRun(style: RunStyle, mode: ModeId, opts: ModeOptions = {}, mi
   };
 }
 
-/** Credit a solved zone, with its solve time if known. Returns the time bonus in ms (0 in Time Attack). */
-export function creditSolve(run: RunState, size: number, ms?: number): number {
+/** Credit a solved zone, with its solve time and challenge if known. Returns the time bonus in ms (0 in Time Attack). */
+export function creditSolve(run: RunState, size: number, ms?: number, challenge?: number): number {
   run.zones++;
   run.area += size * size;
   run.bySize[size] = (run.bySize[size] ?? 0) + 1;
@@ -115,7 +127,7 @@ export function creditSolve(run: RunState, size: number, ms?: number): number {
     t.bestMs = t.bestMs === null ? ms : Math.min(t.bestMs, ms);
   }
   if (run.style !== 'survival') return 0;
-  const bonus = survivalBonusMs(size, run.zones);
+  const bonus = survivalBonusMs(size, run.zones, challenge);
   run.clockMs += bonus;
   return bonus;
 }

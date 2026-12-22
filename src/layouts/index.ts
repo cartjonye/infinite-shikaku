@@ -5,7 +5,9 @@ export { createMosaicLayout, loadTiler, formatMetres, SUPER } from './mosaic';
 export {
   createClassicLayout,
   createFocusedLayout,
+  classicChallenge,
   classicLevelSize,
+  focusedChallenge,
   levelKey,
   CLASSIC_PATTERNS,
   DIFFICULTIES,

@@ -42,6 +42,7 @@ import {
   type SaveData,
   type SizeStats,
 } from './storage';
+import { rate } from './rating';
 import { rectsOverlap, type Rect } from './types';
 import {
   TA_MINUTES,
@@ -1005,13 +1006,13 @@ homeBtn.addEventListener('click', goHome);
 
 // ---------- sessions & menu ----------
 const HELP_MODE: Record<ModeId, string> = {
-  classic: 'One Shikaku at a time. Solve it to level up; every few levels the grids get bigger.',
-  focused: 'One Shikaku at a time, always your size. Each level is a little trickier.',
+  classic: 'One Shikaku at a time. Solve it to level up. Every ten levels build to a tough one, then it eases off.',
+  focused: 'One Shikaku at a time, always your size. It gets trickier every ten levels.',
   journey: 'Grids grow as you travel outward. To reach a bigger one, clear one whole side of it plus one corner piece.',
   mosaic: 'Clear every Shikaku along one side of a locked zone to open it. How far from home can you go?',
 };const HELP_RUN: Record<RunStyle, string> = {
   timeattack: 'Clear as much Shikaku ground as you can before the clock hits zero. Every cell counts. ',
-  survival: 'Solve Shikaku to bank time. Bigger grids pay more, and bonuses shrink as you go, so grab the big ones early. ',
+  survival: 'Solve Shikaku to bank time. Bigger and trickier grids pay more, and bonuses shrink as you go, so grab the big ones early. ',
 };
 
 async function makeLayout(d: SaveData): Promise<WorldLayout> {
@@ -1052,11 +1053,18 @@ function setSession(L: WorldLayout, d: SaveData, persisted: boolean) {
     L.setCurrent(L.levelOf(cur));
     cam = camFor(cur);
     lastInteracted = cur;
+    prepareAfter(cur);
   }
   document.body.classList.toggle('in-singles', isSingles(L));
   dirty = true;
 }
 
+
+/** Singles: make the following level ahead of time, so a slower phone never waits for it. */
+function prepareAfter(z: Zone) {
+  const after = layout.next?.(z);
+  if (after) zones.request(after);
+}
 
 /** Singles: after a solve, slide the next level in and fit it (each level can be a new size). */
 function nextSingle(newlyOpen: Zone[]) {
@@ -1064,6 +1072,7 @@ function nextSingle(newlyOpen: Zone[]) {
   const next = newlyOpen[0];
   if (!isSingles(L) || !next) return;
   zones.request(next, true);
+  prepareAfter(next);
   // Time Attack and Survival move on four times faster than Infinity (see pacing.ts)
   const { pause, slide: SLIDE_MS } = pacing(!!run);
   window.setTimeout(() => {
@@ -1240,9 +1249,15 @@ function floatText(z: Zone, text: string) {
   window.setTimeout(() => el.remove(), 1400);
 }
 
+/** How much thinking a generated zone needs (see rating.ts); undefined until it is generated. */
+function challengeOf(z: Zone): number | undefined {
+  const p = zones.get(z);
+  return p && (p.challenge ??= rate(p.clues, p.size).challenge);
+}
+
 function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   if (!run) return;
-  const bonus = creditSolve(run, z.size, ms);
+  const bonus = creditSolve(run, z.size, ms, run.style === 'survival' ? challengeOf(z) : undefined);
   recordSolve(run.style, z.size, ms);
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
@@ -1271,6 +1286,17 @@ function runPills(r: RunState): (string | [string, string])[] {
   ];
 }
 
+/** What the next solve pays: exact for the next level in Singles, typical for the smallest and biggest grids in World modes. */
+function nextBonuses(n: number): [string, string][] {
+  const row = (size: number, challenge?: number): [string, string] => [
+    `Next ${size}×${size} bonus`,
+    `+${survivalBonusMs(size, n, challenge) / 1000}s`,
+  ];
+  if (!isSingles(layout)) return [row(6), row(24)];
+  const z = world.openZones()[0] ?? layout.levelZone(layout.current());
+  return [row(z.size, challengeOf(z))];
+}
+
 function openRunPause() {
   if (!run) return;
   saveNow();
@@ -1282,11 +1308,8 @@ function openRunPause() {
     ['Zones solved', String(run.zones)],
     // Time Attack has no "time played": it is always the run length minus the time left
     ...(run.style === 'survival' ? [['Survived', fmt(run.elapsedMs)] as [string, string]] : []),
-    // Singles have one Shikaku next, so only its size's bonus; World modes show the smallest and biggest grids
     ...(run.style === 'survival'
-      ? (isSingles(layout) ? [(world.openZones()[0] ?? layout.levelZone(layout.current())).size] : [6, 24]).map(
-          (n): [string, string] => [`Next ${n}×${n} bonus`, `+${survivalBonusMs(n, run!.zones + 1) / 1000}s`],
-        )
+      ? nextBonuses(run.zones + 1)
       : []),
   ];
   // one grid size solved (always so in Focused): best and average replace a one-row table

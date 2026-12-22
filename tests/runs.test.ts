@@ -17,6 +17,7 @@ import {
   survivalStep,
   writeSurvival,
 } from '../src/runs';
+import { CHALLENGE_RANGE } from '../src/rating';
 import { freshSave } from '../src/storage';
 import { mem } from './helpers';
 
@@ -46,6 +47,16 @@ describe('runs', () => {
     expect(survivalBonusMs(12, 7)).toBe(79_000);
   });
 
+  it('pays harder puzzles more, within 0.75x to 1.5x, in whole seconds', () => {
+    const { usual } = CHALLENGE_RANGE[10];
+    expect(survivalBonusMs(10, 1, usual)).toBe(66_000);
+    expect(survivalBonusMs(10, 1, usual * 1.25)).toBe(83_000);
+    expect(survivalBonusMs(10, 1, 1)).toBe(50_000);
+    expect(survivalBonusMs(10, 1, 100)).toBe(99_000);
+    const r = newRun('survival', 'focused', { size: 10 });
+    expect(creditSolve(r, 10, undefined, 100)).toBe(99_000);
+  });
+
   it('starts Survival at 3x the first grid\'s first bonus', () => {
     for (const [n, s] of Object.entries(SURVIVAL_START_S)) expect(s).toBe(3 * SURVIVAL_BONUS_S[Number(n)][0]);
     expect(newRun('survival', 'journey').clockMs).toBe(90_000);
@@ -54,7 +65,7 @@ describe('runs', () => {
     expect(newRun('survival', 'focused', { size: 24 }).clockMs).toBe(720_000);
     expect(newRun('survival', 'focused', { size: 12 }).clockMs).toBe(252_000);
     expect(newRun('survival', 'classic', { difficulty: 'medium' }).clockMs).toBe(135_000);
-    expect(newRun('survival', 'classic', { difficulty: 'expert' }).clockMs).toBe(360_000);
+    expect(newRun('survival', 'classic', { difficulty: 'expert' }).clockMs).toBe(252_000);
     expect(recordKey('survival', 'classic', { difficulty: 'hard' })).toBe('sv:classic-hard');
   });
 
@@ -184,12 +195,12 @@ describe('storage schema and versions', () => {
     mem.set('someone-else', 'keep');
     const { ensureSchema, storedVersions, SCHEMA, APP_VERSION } = await import('../src/storage');
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-    expect(SCHEMA).toBe('a1');
+    expect(SCHEMA).toBe('a2');
     expect(APP_VERSION).toBe(pkg.version);
     expect(APP_VERSION).toBe('0.1.0');
     expect(ensureSchema()).toBe(true);
     expect([...mem.keys()].sort()).toEqual(['infinite-shikaku:schema', 'infinite-shikaku:version', 'someone-else']);
-    expect(storedVersions()).toEqual({ schema: 'a1', app: '0.1.0' });
+    expect(storedVersions()).toEqual({ schema: 'a2', app: '0.1.0' });
     mem.set('infinite-shikaku:infinity:mosaic', '{}');
     expect(ensureSchema()).toBe(false);
     expect(mem.has('infinite-shikaku:infinity:mosaic')).toBe(true);
@@ -203,10 +214,10 @@ describe('storage schema and versions', () => {
   it('stamps saves with the schema and the app version that wrote them', async () => {
     const { freshSave, writeSave, loadSave } = await import('../src/storage');
     const d = freshSave('journey');
-    expect(d.v).toBe('a1');
+    expect(d.v).toBe('a2');
     d.appVersion = '0.0.1';
     writeSave(d);
-    expect(JSON.parse(mem.get('infinite-shikaku:infinity:journey')!)).toMatchObject({ v: 'a1', appVersion: '0.1.0' });
+    expect(JSON.parse(mem.get('infinite-shikaku:infinity:journey')!)).toMatchObject({ v: 'a2', appVersion: '0.1.0' });
     // a save from the numeric schema era is not loaded
     mem.set('infinite-shikaku:infinity:journey', JSON.stringify({ ...d, v: 6 }));
     expect(loadSave('journey')).toBeNull();
