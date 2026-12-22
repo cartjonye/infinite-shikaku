@@ -95,3 +95,45 @@ test('Seeded: codes are checked as you type, and seeded games are never saved', 
   expect(keys.filter((k) => k.includes(':infinity:'))).toEqual([]);
   expect((await storage(page))['infinite-shikaku:profile']?.zonesSolved ?? 0).toBe(0);
 });
+
+test('Run bonus: floats above the board, but beneath the pause sheet', async ({ page }) => {
+  await boot(page);
+  await page.locator('.style-btn[data-style="timeattack"]').click();
+  await page.locator('#run-cards .mode-tile[data-mode="classic"]').click();
+  await page.locator('#run-diffs .seg-btn[data-diff="easy"]').click();
+  await page.locator('#btn-run-start').click();
+  await page.locator('#btn-coach-ok').click();
+  await expect.poll(() => hook(page, 'countdown')).toBe(true);
+  await game(page, (g) => g.skipCountdown());
+  const key = await currentLevel(page);
+
+  // The bonus lives for 1.4 s, so pause and measure inside the page as soon as it appears.
+  await page.evaluate(() => {
+    (window as any).__layers = new Promise((resolve) => {
+      new MutationObserver((_, observer) => {
+        const bonus = document.querySelector<HTMLElement>('.float-bonus');
+        if (!bonus) return;
+        observer.disconnect();
+        bonus.style.pointerEvents = 'auto'; // it ignores the pointer, which would hide it from hit testing
+        const topmost = () => {
+          const b = bonus.getBoundingClientRect();
+          const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return el === bonus ? 'bonus' : el?.closest('.modal')?.id;
+        };
+        requestAnimationFrame(() => {
+          const playing = topmost();
+          document.querySelector<HTMLElement>('#btn-pause')!.click();
+          resolve({ playing, paused: topmost(), bonusStillShown: bonus.isConnected });
+        });
+      }).observe(document.body, { childList: true });
+    });
+  });
+  await solveZone(page, key);
+
+  expect(await page.evaluate(() => (window as any).__layers)).toEqual({
+    playing: 'bonus',
+    paused: 'run-pause-modal',
+    bonusStillShown: true,
+  });
+  await expect(page.locator('#run-pause-modal')).toBeVisible();
+});
