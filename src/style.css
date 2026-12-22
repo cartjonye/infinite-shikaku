@@ -644,7 +644,7 @@ body.in-run #timer { font-size: 34px; }
 @keyframes pulse { 50% { transform: scale(1.08); } }
 .float-bonus {
   position: fixed;
-  z-index: 25;
+  z-index: 5; /* above the board and HUD, beneath the menu and every sheet */
   pointer-events: none;
   font-family: var(--font-display);
   font-weight: 700;
