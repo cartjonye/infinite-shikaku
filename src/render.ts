@@ -2,6 +2,7 @@
 import type { ZoneCache } from './zones';
 import { World, sideScore, type SideState } from './world';
 import { rectContains, type Puzzle, type Rect } from './types';
+import { t } from './i18n';
 import { hashInts } from './rng';
 import { SIDES, diagonalZones, edgeNeighbours, sharedSpan, type Side, type Zone } from './layouts';
 import { currentTheme, onThemeChange } from './theme';
@@ -526,7 +527,7 @@ export class Renderer {
         color = B.bad;
         this.failMark(b, rad, s);
       } else {
-        label = 'No number';
+        label = t('noNumber');
         color = B.textDim;
         c.fillStyle = withAlpha(B.fg, 0.08);
         this.rr(b.x, b.y, b.w, b.h, rad);

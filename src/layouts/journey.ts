@@ -16,6 +16,7 @@
  *   20×20    840      3    31–33   840 = 42·20 = 35·24
  *   24×24     ∞       ∞    34+
  */
+import { t } from '../i18n';
 import { ZonePool, mod, zoneCenter, type WorldLayout, type Zone } from './types';
 
 export interface Ring {
@@ -100,7 +101,7 @@ export function createJourneyLayout(): WorldLayout {
       return out;
     },
     depthFor: journeyDepth,
-    label: (z) => `Depth ${journeyDepth(z)}`,
+    label: (z) => t('depth', { n: journeyDepth(z) }),
     unlockRule: 'step-diagonal',
     expansionBanner: true,
   };

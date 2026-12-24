@@ -10,17 +10,12 @@
  * puzzle seeds come from the level number. Only the current level is drawn, plus the
  * previous one while a slide runs (fading out as the next one fades in).
  */
+import { t } from '../i18n';
 import type { ModeId, WorldLayout, Zone } from './types';
 import { ZonePool } from './types';
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert';
 export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
-export const DIFFICULTY_NAMES: Record<Difficulty, string> = {
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-  expert: 'Expert',
-};
 
 /** Classic: grid size of levels 1 to 10; the pattern repeats from level 11. */
 export const CLASSIC_PATTERNS: Record<Difficulty, number[]> = {
@@ -122,7 +117,7 @@ function createSinglesLayout(spec: SinglesSpec): SinglesLayout {
       return shown.filter((z) => !(z.x0 + z.size < x0 || z.x0 > x1 || z.y0 + z.size < y0 || z.y0 > y1));
     },
     depthFor: (z) => spec.depthOf(Math.max(1, levelByKey.get(z.key) ?? 1)),
-    label: (z) => `Level ${levelByKey.get(z.key) ?? 1}`,
+    label: (z) => t('level', { n: levelByKey.get(z.key) ?? 1 }),
     expansionBanner: false,
     unlockRule: 'sequence',
     next: (z) => {
