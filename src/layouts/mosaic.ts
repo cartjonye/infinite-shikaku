@@ -4,6 +4,7 @@
  * The start is the 6×6 square nearest the centre of supertile (0, 0); positions
  * are labelled by straight-line distance to it (1 cell = 1 m).
  */
+import { t } from '../i18n';
 import { hashInts } from '../rng';
 import { TOTAL, type Tiler } from '../vendor/tiling';
 import { ZonePool, zoneCenter, type WorldLayout, type Zone } from './types';
@@ -16,7 +17,7 @@ export function supertileSeed(worldSeed: number, I: number, J: number) {
 }
 
 export function formatMetres(m: number) {
-  return `${Math.round(m).toLocaleString('en-US')} m`;
+  return t('metres', { n: Math.round(m) });
 }
 
 export function createMosaicLayout(worldSeed: number, tiler: Tiler): WorldLayout & { metres(z: Zone): number } {

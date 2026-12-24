@@ -9,12 +9,7 @@ export const MODE_FAMILY: Record<ModeId, ModeFamily> = {
   journey: 'world',
   mosaic: 'world',
 };
-export const MODE_NAMES: Record<ModeId, string> = {
-  classic: 'Classic',
-  focused: 'Focused',
-  journey: 'Journey',
-  mosaic: 'Mosaic',
-};
+export const MODE_IDS = Object.keys(MODE_FAMILY) as ModeId[];
 export const isSinglesMode = (m: ModeId) => MODE_FAMILY[m] === 'singles';
 
 export interface Zone {

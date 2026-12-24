@@ -11,7 +11,6 @@ export {
   levelKey,
   CLASSIC_PATTERNS,
   DIFFICULTIES,
-  DIFFICULTY_NAMES,
   FOCUSED_SIZES,
   type Difficulty,
   type SinglesLayout,

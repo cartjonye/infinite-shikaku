@@ -185,9 +185,10 @@ test.describe('text fits in the widest theme font (Tetromino)', () => {
       await boot(page);
       await openProfile(page);
       await pick(page, 'tetromino').click();
-      expect(await overflowing(page)).toEqual([]);
+      // fitting runs on the next frame, and again when a font arrives
+      await expect.poll(() => overflowing(page)).toEqual([]);
       await page.locator('#btn-profile-back').click();
-      expect(await overflowing(page)).toEqual([]);
+      await expect.poll(() => overflowing(page)).toEqual([]);
 
       // the case from the bug report: Classic Medium in the HUD
       await newClassic(page, 'medium');

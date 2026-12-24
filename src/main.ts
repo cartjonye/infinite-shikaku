@@ -3,10 +3,9 @@ import { setupNative } from './native';
 import { brandArt, controlArt, guideArt, modeArt, type ControlKind } from './art';
 import {
   DIFFICULTIES,
-  DIFFICULTY_NAMES,
   FOCUSED_SIZES,
   MODE_FAMILY,
-  MODE_NAMES,
+  MODE_IDS,
   createClassicLayout,
   createFocusedLayout,
   createJourneyLayout,
@@ -80,24 +79,13 @@ import { ZoneCache } from './zones';
 import { pacing } from './pacing';
 import { SCENES } from './scenes';
 import { scheduleFit } from './fit';
+import { LANGUAGES, applyLanguage, deviceLanguage, longDate, num, onLanguageChange, pickLanguage, pickedLanguage, t, themeName } from './i18n';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
-const MODE_ROWS: { family: 'singles' | 'world'; label: string; modes: ModeId[] }[] = [
-  { family: 'singles', label: 'Singles', modes: ['classic', 'focused'] },
-  { family: 'world', label: 'World', modes: ['journey', 'mosaic'] },
+const MODE_ROWS: { family: 'singles' | 'world'; modes: ModeId[] }[] = [
+  { family: 'singles', modes: ['classic', 'focused'] },
+  { family: 'world', modes: ['journey', 'mosaic'] },
 ];
-const MODE_HOOKS: Record<ModeId, string> = {
-  classic: 'One Shikaku at a time, level after level',
-  focused: 'Your favourite size, one after another',
-  journey: 'Grids grow as you travel outward',
-  mosaic: 'Every size, all mixed up',
-};
-const MODE_DESCRIPTIONS: Record<ModeId, string> = {
-  classic: 'One Shikaku at a time, level after level. Pick your challenge and climb.',
-  focused: 'Pick your favourite grid and play it one after another. Quick 6×6 breaks or epic 24×24 marathons.',
-  journey: 'Start small and push outward. Every step brings bigger grids and tougher Shikaku.',
-  mosaic: 'Small and huge Shikaku side by side, in a world no one else will ever see. How far from home can you go?',
-};
 const isSingles = (L: WorldLayout): L is SinglesLayout => MODE_FAMILY[L.mode] === 'singles';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -161,7 +149,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveNow();
   lastTick = performance.now();
   // coming back to a live run: give the player a moment before the clock moves again
-  if (!document.hidden && inGame && runPhase !== 'over' && !anyModalOpen() && clockRunning()) startCountdown('Welcome back');
+  if (!document.hidden && inGame && runPhase !== 'over' && !anyModalOpen() && clockRunning()) startCountdown(t('welcomeBack'));
 });
 window.addEventListener('pagehide', saveNow);
 
@@ -379,9 +367,9 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
           if (gone) {
             clearUndo();
             acted = true;
-            toast('Rectangle removed', {
+            toast(t('removed'), {
               action: {
-                label: 'Undo',
+                label: t('undo'),
                 run: () => {
                   if (world.status(z) !== 'open') return;
                   world.place(k, gone);
@@ -504,9 +492,10 @@ function onSolved(z: Zone) {
     save.seenSizes.push(bigger.size);
     revealExpansion(bigger);
   } else {
-    const best = allTimeBest ? `All-time best ${z.size}×${z.size}` : isBest ? `Best ${z.size}×${z.size} yet` : undefined;
+    const size = `${z.size}×${z.size}`;
+    const best = allTimeBest ? t('bestAllTime', { size }) : isBest ? t('bestYet', { size }) : undefined;
     if (scene()) showSolveCard(ms, z, best);
-    else toast(`Solved in ${fmt(ms)}`, best ? { pill: best } : undefined);
+    else toast(t('solvedIn', { time: fmt(ms) }), best ? { pill: best } : undefined);
   }
   saveNow();
   if (navigator.vibrate) {
@@ -527,8 +516,8 @@ const solveCard = $('#solve-card');
 let solveCardTimer: number | undefined;
 /** Illustrated themes: the solve card under the board, in place of the plain toast. */
 function showSolveCard(ms: number, z: Zone, best?: string) {
-  solveCard.querySelector('.solve-title')!.textContent = scene()!.solved;
-  solveCard.querySelector('.solve-sub')!.innerHTML = `Solved in ${fmt(ms)} · ${areaText(z.size * z.size)} cleared${best ? `<div class="pill-row">${pills([[best, 'gold']])}</div>` : ''}`;
+  solveCard.querySelector('.solve-title')!.textContent = t(`done.${scene()!.id}`);
+  solveCard.querySelector('.solve-sub')!.innerHTML = `${t('solvedArea', { time: fmt(ms), area: areaText(z.size * z.size) })}${best ? `<div class="pill-row">${pills([[best, 'gold']])}</div>` : ''}`;
   solveCard.classList.add('show');
   window.clearTimeout(solveCardTimer);
   solveCardTimer = window.setTimeout(hideSolveCard, 2600);
@@ -543,7 +532,7 @@ function revealExpansion(target: Zone) {
   zones.request(target, true);
   const [x, y] = zoneCenter(target);
   playCam([{ to: { x, y: y + 18 / cam.zoom, zoom: cam.zoom }, dur: 1100, hold: 0 }]);
-  showBanner('The world expands', `Bigger ${target.size}×${target.size} Shikaku from here on`);
+  showBanner(t('expands'), t('expandsSub', { size: `${target.size}×${target.size}` }));
 }
 
 const bannerEl = $('#banner');
@@ -569,12 +558,12 @@ function smallerTarget(): Zone | null {
   return world.nearestOpen(cx, cy, (o) => o.size === min && o !== from);
 }
 function doEasier() {
-  const t = smallerTarget();
-  if (!t) return toast('No easier Shikaku nearby yet');
-  lastInteracted = t;
-  zones.request(t, true);
-  flyTo(t);
-  toast(`Scale back to ${t.size}×${t.size}`);
+  const z = smallerTarget();
+  if (!z) return toast(t('noEasier'));
+  lastInteracted = z;
+  zones.request(z, true);
+  flyTo(z);
+  toast(t('scaleBack', { size: `${z.size}×${z.size}` }));
 }
 
 function doContinue() {
@@ -654,7 +643,7 @@ function setHtml(el: HTMLElement, html: string) {
 }
 /** A run's area so far: solved zones plus every cell covered on unsolved ones. */
 const runArea = (r: RunState) => (runPhase === 'over' ? r.area : r.area + placedArea(save));
-const zonesText = (n: number) => `${n} ${n === 1 ? 'zone' : 'zones'}`;
+const zonesText = (n: number) => t('zones', { n });
 /** Countdown clocks round up, so 0:00 only shows when time is truly out. */
 const clock = (ms: number) => fmt(Math.ceil(Math.max(0, ms) / 1000) * 1000);
 
@@ -668,7 +657,7 @@ function updateHud() {
     // the camera crosses the gap between levels while sliding: always describe the level itself
     const z = layout.levelZone(layout.current());
     if (world.status(z) === 'solved') {
-      setHtml(zoneLabel, pills([layout.label(z), ['Solved', 'gold']]));
+      setHtml(zoneLabel, pills([layout.label(z), [t('solved'), 'gold']]));
       timerEl.classList.add('idle');
     } else {
       // Focused: the wordmark already names the one grid size
@@ -679,7 +668,7 @@ function updateHud() {
   } else if (f) {
     setHtml(
       zoneLabel,
-      playableZoom() ? pills([layout.label(f), `${f.size}×${f.size}`]) : pills([['Zoom in to play', 'gold']]),
+      playableZoom() ? pills([layout.label(f), `${f.size}×${f.size}`]) : pills([[t('zoomToPlay'), 'gold']]),
     );
     timerEl.textContent = fmt(save.timers[f.key] ?? 0);
     timerEl.classList.toggle('idle', running !== f);
@@ -687,17 +676,17 @@ function updateHud() {
     const cz = centerZone();
     const st = world.status(cz);
     const best = st === 'locked' ? world.bestSide(cz) : null;
-    if (st === 'solved') setHtml(zoneLabel, pills([layout.label(cz), ['Solved', 'gold']]));
+    if (st === 'solved') setHtml(zoneLabel, pills([layout.label(cz), [t('solved'), 'gold']]));
     else if (best)
       setHtml(
         zoneLabel,
         pills([
-          ['To unlock', 'gold'],
-          `Side ${best.solved}/${best.total}`,
-          ...(best.needsDiag ? [`Corner ${best.diagSolved ? 1 : 0}/1`] : []),
+          [t('toUnlock'), 'gold'],
+          t('side', { done: best.solved, total: best.total }),
+          ...(best.needsDiag ? [t('corner', { done: best.diagSolved ? 1 : 0 })] : []),
         ]),
       );
-    else setHtml(zoneLabel, pills([layout.label(cz), ['Unexplored', 'dim']]));
+    else setHtml(zoneLabel, pills([layout.label(cz), [t('unexplored'), 'dim']]));
     timerEl.textContent = '--:--';
     timerEl.classList.add('idle');
   }
@@ -747,7 +736,7 @@ function askConfirm(o: { title: string; body: string; ok: string; cancel?: strin
   const cancel = $<HTMLButtonElement>('#confirm-cancel');
   ok.textContent = o.ok;
   ok.classList.toggle('danger-btn', !!o.danger);
-  cancel.textContent = o.cancel ?? 'Cancel';
+  cancel.textContent = o.cancel ?? t('cancel');
   confirmModal.hidden = false;
   cancel.focus(); // a stray Enter should never destroy anything
   return new Promise((resolve) => (confirmResolve = resolve));
@@ -793,10 +782,10 @@ function openGuide() {
 function openCoach() {
   const touch = touchFirst();
   const items: [string, ControlKind, string][] = [
-    ['Draw', 'draw', 'Drag across a number to draw'],
-    ['Undo', 'tap', `${touch ? 'Tap' : 'Click'} a number to remove its rectangle`],
-    ['Move', 'pan', touch ? 'Two fingers to move around' : 'Drag empty ground to move around'],
-    ['Zoom', 'zoom', touch ? 'Pinch to zoom' : 'Scroll to zoom'],
+    [t('coach.draw'), 'draw', t('coach.drawHow')],
+    [t('coach.undo'), 'tap', t(touch ? 'coach.undoTouch' : 'coach.undoMouse')],
+    [t('coach.move'), 'pan', t(touch ? 'coach.moveTouch' : 'coach.moveMouse')],
+    [t('coach.zoom'), 'zoom', t(touch ? 'coach.zoomTouch' : 'coach.zoomMouse')],
   ];
   $('#coach-items').innerHTML = items
     .map(([title, kind, caption]) => `<div class="coach-item">${controlArt(kind, touch)}<div class="coach-title">${title}</div><div class="coach-cap">${caption}</div></div>`)
@@ -847,41 +836,50 @@ function clockRunning(): boolean {
 }
 
 /** Before play (re)starts: show the controls once, then "3, 2, 1, Go" if a clock is running. */
-let nextCountdownSub = 'Get ready';
+/** What the next countdown says; empty for the usual "Get ready". */
+let nextCountdownSub = '';
 function readyUp(sub?: string) {
   if (sub) nextCountdownSub = sub;
   if (!coachSeen()) return openCoach();
-  const msg = nextCountdownSub;
-  nextCountdownSub = 'Get ready';
+  const msg = nextCountdownSub || t('getReady');
+  nextCountdownSub = '';
   if (clockRunning()) startCountdown(msg);
   else lastTick = performance.now();
 }
-const STYLE_NAMES: Record<PlayStyle, string> = { infinity: 'Infinity', timeattack: 'Time Attack', survival: 'Survival' };
-/** "Classic" + its difficulty, "Focused" + its size, or just the World mode's name. */
 /** "Classic Hard", "Focused 12×12", "Journey". */
 function modeName(mode: ModeId, opts: ModeOptions = {}): string {
-  if (mode === 'classic') return `Classic ${DIFFICULTY_NAMES[opts.difficulty ?? 'easy']}`;
-  if (mode === 'focused') return `Focused ${opts.size ?? 8}×${opts.size ?? 8}`;
-  return MODE_NAMES[mode];
+  if (mode === 'classic') return `${t('mode.classic')} ${t(`difficulty.${opts.difficulty ?? 'easy'}`)}`;
+  if (mode === 'focused') return `${t('mode.focused')} ${opts.size ?? 8}×${opts.size ?? 8}`;
+  return t(`mode.${mode}`);
 }
 /** Top-left of the HUD: the mode as a two-tone wordmark (Mosaic is a patchwork of colours). */
 function renderHudMode(mode: ModeId, opts: ModeOptions, style?: PlayStyle | 'seeded') {
   let word: string;
-  if (mode === 'mosaic') word = [...'Mosaic'].map((ch, i) => `<span class="mz${i % 5}">${ch}</span>`).join('');
-  else if (mode === 'journey') word = '<span class="hm-gold">Journey</span>';
+  if (mode === 'mosaic') word = [...t('mode.mosaic')].map((ch, i) => `<span class="mz${i % 5}">${ch}</span>`).join('');
+  else if (mode === 'journey') word = `<span class="hm-gold">${t('mode.journey')}</span>`;
   else
-    word = `${MODE_NAMES[mode]} <span class="hm-gold">${
-      mode === 'classic' ? DIFFICULTY_NAMES[opts.difficulty ?? 'easy'] : `${opts.size ?? 8}×${opts.size ?? 8}`
+    word = `${t(`mode.${mode}`)} <span class="hm-gold">${
+      mode === 'classic' ? t(`difficulty.${opts.difficulty ?? 'easy'}`) : `${opts.size ?? 8}×${opts.size ?? 8}`
     }</span>`;
-  const label = style === 'seeded' ? 'Seeded' : style && style !== 'infinity' ? STYLE_NAMES[style] : '';
+  const label = style && style !== 'infinity' ? t(`style.${style}`) : '';
   $('#hud-mode').innerHTML = `${label ? `<div class="hm-style">${label}</div>` : ''}<div class="hm-word">${word}</div>`;
   scheduleFit();
 }
 
+/** The wordmark of the game in progress. */
+function renderSessionMode() {
+  if (run) renderHudMode(run.mode, runOptions(run), run.style);
+  else renderHudMode(save.mode, saveOptions(save), seeded ? 'seeded' : undefined);
+}
+/** How to play, last paragraph: the rules of the game in progress. */
+function renderHelpMode() {
+  $('#help-mode').textContent = [...(run ? [t(`help.${run.style}`)] : []), t(`help.${save.mode}`)].join(' ');
+}
+
 function modePills(mode: ModeId, opts: ModeOptions = {}): (string | [string, string])[] {
-  if (mode === 'classic') return [['Classic', 'gold'], DIFFICULTY_NAMES[opts.difficulty ?? 'easy']];
-  if (mode === 'focused') return [['Focused', 'gold'], `${opts.size ?? 8}×${opts.size ?? 8}`];
-  return [[MODE_NAMES[mode], 'gold']];
+  if (mode === 'classic') return [[t('mode.classic'), 'gold'], t(`difficulty.${opts.difficulty ?? 'easy'}`)];
+  if (mode === 'focused') return [[t('mode.focused'), 'gold'], `${opts.size ?? 8}×${opts.size ?? 8}`];
+  return [[t(`mode.${mode}`), 'gold']];
 }
 function renderStats() {
   const st = save.stats;
@@ -892,22 +890,22 @@ function renderStats() {
   // Singles show no "level reached": it is always zones solved + 1, and the top bar shows the level
   const oneSize = solvedSizes(st.bySize) === 1;
   const rows: [string, string][] = [
-    ['Zones solved', String(st.zonesSolved)],
-    ['Area cleared', areaText(total)],
-    ['Time solving', fmt(st.totalSolveMs)],
+    [t('stat.zones'), num(st.zonesSolved)],
+    [t('stat.area'), areaText(total)],
+    [t('stat.solving'), fmt(st.totalSolveMs)],
     ...(save.mode === 'mosaic'
-      ? [['Farthest from home', formatMetres(st.farthestM)] as [string, string]]
+      ? [[t('stat.farthest'), formatMetres(st.farthestM)] as [string, string]]
       : save.mode === 'journey'
-        ? [['Deepest reached', st.deepest ? `Depth ${st.deepest}` : '–'] as [string, string]]
+        ? [[t('stat.deepest'), st.deepest ? t('depth', { n: st.deepest }) : '–'] as [string, string]]
         : []),
-    ['Total play time', fmt(st.totalPlayMs)],
+    [t('stat.played'), fmt(st.totalPlayMs)],
     // one grid size solved: a table row would only repeat "Zones solved" (and in Focused the title)
     // (with a single solve, "Time solving" already is its time)
     ...(oneSize && st.zonesSolved > 1 ? bestAndAverage(st.bySize) : []),
   ];
   $('#stats-grid').innerHTML = statGrid(rows);
   $('#stats-sizes').innerHTML = oneSize ? '' : sizeTable(st.bySize);
-  $('#pause-mode').innerHTML = pills([...(seeded ? [['Seeded', 'gold'] as [string, string]] : []), ...modePills(save.mode, saveOptions(save))]);
+  $('#pause-mode').innerHTML = pills([...(seeded ? [[t('style.seeded'), 'gold'] as [string, string]] : []), ...modePills(save.mode, saveOptions(save))]);
 }
 /** Solved count, best and average time per grid size, smallest first. */
 function sizeTable(bySize: Record<string, SizeStats>): string {
@@ -915,8 +913,8 @@ function sizeTable(bySize: Record<string, SizeStats>): string {
     .map(Number)
     .filter((n) => bySize[n].solved > 0)
     .sort((a, b) => a - b);
-  if (!sizes.length) return '<p class="muted">Solve a Shikaku to see your times for each grid size.</p>';
-  return `<table><thead><tr><th>Grid</th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody>${sizes
+  if (!sizes.length) return `<p class="muted">${t('noTimes')}</p>`;
+  return `<table><thead><tr><th>${t('grid')}</th><th>${t('solved')}</th><th>${t('best')}</th><th>${t('average')}</th></tr></thead><tbody>${sizes
     .map((n) => {
       const b = bySize[n];
       return `<tr><td>${n}×${n}</td><td>${b.solved}</td><td>${b.bestMs === null ? '–' : fmt(b.bestMs)}</td><td>${fmt(b.totalMs / b.solved)}</td></tr>`;
@@ -932,9 +930,9 @@ const solvedSizes = (bySize: Record<string, SizeStats>) => Object.values(bySize)
 function bestAndAverage(bySize: Record<string, SizeStats>): [string, string][] {
   const b = Object.values(bySize).find((x) => x.solved > 0);
   if (!b) return [];
-  const best: [string, string] = ['Best solve', b.bestMs === null ? '–' : fmt(b.bestMs)];
+  const best: [string, string] = [t('stat.best'), b.bestMs === null ? '–' : fmt(b.bestMs)];
   // one solve: its time is both the best and the average
-  return b.solved === 1 ? [best] : [best, ['Average solve', fmt(b.totalMs / b.solved)]];
+  return b.solved === 1 ? [best] : [best, [t('stat.average'), fmt(b.totalMs / b.solved)]];
 }
 /** A compact list of metrics: label on the left, value on the right. */
 const statGrid = (rows: [string, string][]) =>
@@ -948,7 +946,7 @@ function showSeed() {
   document.querySelectorAll<HTMLElement>('[data-seed]').forEach((b) => {
     b.dataset.code = code;
     b.classList.remove('copied');
-    b.querySelector('.seed-label')!.textContent = `Seed ${code}`;
+    b.querySelector('.seed-label')!.textContent = t('seed', { code });
   });
 }
 async function copyText(text: string): Promise<boolean> {
@@ -957,19 +955,19 @@ async function copyText(text: string): Promise<boolean> {
     return true;
   } catch {
     // older WebViews: copy through a hidden text field
-    const t = document.createElement('textarea');
-    t.value = text;
-    t.setAttribute('readonly', '');
-    t.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
-    document.body.appendChild(t);
-    t.select();
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.appendChild(field);
+    field.select();
     let ok = false;
     try {
       ok = document.execCommand('copy');
     } catch {
       ok = false;
     }
-    t.remove();
+    field.remove();
     return ok;
   }
 }
@@ -978,7 +976,7 @@ document.querySelectorAll<HTMLElement>('[data-seed]').forEach((b) =>
     const code = b.dataset.code;
     if (!code) return;
     const ok = await copyText(code);
-    b.querySelector('.seed-label')!.textContent = ok ? 'Copied' : code;
+    b.querySelector('.seed-label')!.textContent = ok ? t('copied') : code;
     b.classList.toggle('copied', ok);
     window.clearTimeout(seedResetTimer);
     seedResetTimer = window.setTimeout(showSeed, 1500);
@@ -1003,7 +1001,7 @@ $('#btn-menu').addEventListener('click', async () => {
   if (
     seeded &&
     save.solved.length > 0 &&
-    !(await askConfirm({ title: 'Leave this world?', body: "Seeded games aren't saved.", ok: 'Leave', danger: true }))
+    !(await askConfirm({ title: t('ask.leaveWorld'), body: t('ask.leaveWorldBody'), ok: t('leave'), danger: true }))
   )
     return;
   endSession();
@@ -1024,16 +1022,6 @@ $('#btn-fit').addEventListener('click', fitFocus);
 homeBtn.addEventListener('click', goHome);
 
 // ---------- sessions & menu ----------
-const HELP_MODE: Record<ModeId, string> = {
-  classic: 'One Shikaku at a time. Solve it to level up. Every ten levels build to a tough one, then it eases off.',
-  focused: 'One Shikaku at a time, always your size. It gets trickier every ten levels.',
-  journey: 'Grids grow as you travel outward. To reach a bigger one, clear one whole side of it plus one corner piece.',
-  mosaic: 'Clear every Shikaku along one side of a locked zone to open it. How far from home can you go?',
-};const HELP_RUN: Record<RunStyle, string> = {
-  timeattack: 'Clear as much Shikaku ground as you can before the clock hits zero. Every cell counts. ',
-  survival: 'Solve Shikaku to bank time. Bigger and trickier grids pay more, and bonuses shrink as you go, so grab the big ones early. ',
-};
-
 async function makeLayout(d: SaveData): Promise<WorldLayout> {
   switch (d.mode) {
     case 'classic':
@@ -1122,13 +1110,13 @@ function nextSingle(newlyOpen: Zone[]) {
 
 async function startSession(d: SaveData, o: { seeded?: boolean } = {}) {
   menuStatus('');
-  showLoading('Building your world');
+  showLoading(t('building'));
   let L: WorldLayout;
   try {
     L = await makeLayout(d);
   } catch {
     hideLoading();
-    menuStatus("Couldn't build your world. Check your connection and try again.");
+    menuStatus(t('buildFailed'));
     return;
   } finally {
     hideLoading();
@@ -1137,19 +1125,19 @@ async function startSession(d: SaveData, o: { seeded?: boolean } = {}) {
   setSession(L, d, !seeded);
   run = null;
   runPhase = null;
-  renderHudMode(d.mode, saveOptions(d), seeded ? 'seeded' : undefined);
+  renderSessionMode();
   inGame = true;
   document.body.classList.add('in-game');
   document.body.classList.remove('in-run');
   menuEl.hidden = true;
-  $('#help-mode').textContent = HELP_MODE[d.mode];
+  renderHelpMode();
   saveNow();
   updateHud();
   // first visit: How to play, then the controls card, then the countdown
   if (!save.seenHelp) {
-    nextCountdownSub = 'Go explore';
+    nextCountdownSub = t('goExplore');
     openGuide();
-  } else readyUp(d.solved.length ? 'Welcome back' : 'Go explore');
+  } else readyUp(d.solved.length ? t('welcomeBack') : t('goExplore'));
 }
 
 function endSession() {
@@ -1174,13 +1162,14 @@ function endSession() {
 }
 
 async function newGame(m: ModeId, opts: ModeOptions = {}) {
-  const what = MODE_FAMILY[m] === 'singles' ? 'progress' : 'world';
+  const world = MODE_FAMILY[m] === 'world';
+  const name = modeName(m, opts);
   if (
     summarize(m, opts) &&
     !(await askConfirm({
-      title: `Start ${what === 'world' ? 'a fresh world' : 'over'}?`,
-      body: `Your current ${modeName(m, opts)} ${what} will be lost.`,
-      ok: 'Start fresh',
+      title: t(world ? 'ask.freshWorld' : 'ask.startOver'),
+      body: t(world ? 'ask.freshWorldBody' : 'ask.startOverBody', { name }),
+      ok: t('ask.startFresh'),
       danger: true,
     }))
   )
@@ -1216,7 +1205,7 @@ function startCountdown(sub: string) {
       lastTick = performance.now();
       return;
     }
-    num.textContent = n > 0 ? String(n) : 'Go!';
+    num.textContent = n > 0 ? String(n) : t('go');
     scheduleFit();
     num.classList.remove('tick');
     void num.offsetWidth;
@@ -1231,13 +1220,13 @@ async function startRun(r: RunState, resume?: SaveData) {
   seeded = false;
   const d = resume ?? { ...freshSave(r.mode, runOptions(r)), seenHelp: true };
   menuStatus('');
-  showLoading('Building your world');
+  showLoading(t('building'));
   let L: WorldLayout;
   try {
     L = await makeLayout(d);
   } catch {
     hideLoading();
-    menuStatus("Couldn't build your world. Check your connection and try again.");
+    menuStatus(t('buildFailed'));
     return;
   } finally {
     hideLoading();
@@ -1246,20 +1235,20 @@ async function startRun(r: RunState, resume?: SaveData) {
   closeModals();
   setSession(L, d, !!resume);
   run = r;
-  renderHudMode(r.mode, runOptions(r), r.style);
+  renderSessionMode();
   inGame = true;
   document.body.classList.add('in-game', 'in-run');
   menuEl.hidden = true;
-  $('#help-mode').textContent = HELP_RUN[r.style] + HELP_MODE[r.mode];
+  renderHelpMode();
   runPhase = 'live';
   saveNow();
   updateHud();
   readyUp(
     resume
-      ? 'Welcome back'
+      ? t('welcomeBack')
       : r.style === 'timeattack'
-        ? `Clear all you can in ${r.minutes} minutes`
-        : `You have ${clock(r.clockMs)}. Every Shikaku buys you more`,
+        ? t('readyTimeattack', { n: r.minutes ?? 0 })
+        : t('readySurvival', { time: clock(r.clockMs) }),
   );
 }
 
@@ -1290,11 +1279,11 @@ function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   recordSolve(run.style, z.size, ms);
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
-  floatText(z, run.style === 'survival' ? `+${Math.round(bonus / 1000)}s` : `+${areaText(z.size * z.size)}`);
+  floatText(z, run.style === 'survival' ? t('seconds', { n: Math.round(bonus / 1000) }) : `+${areaText(z.size * z.size)}`);
   const bigger = layout.expansionBanner ? newlyOpen.find((o) => !save.seenSizes.includes(o.size)) : undefined;
   if (bigger) {
     save.seenSizes.push(bigger.size);
-    showBanner('The world expands', `Bigger ${bigger.size}×${bigger.size} Shikaku from here on`);
+    showBanner(t('expands'), t('expandsSub', { size: `${bigger.size}×${bigger.size}` }));
   }
   saveNow();
   updateHud();
@@ -1309,17 +1298,17 @@ function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
 
 function runPills(r: RunState): (string | [string, string])[] {
   return [
-    [STYLE_NAMES[r.style], 'gold'],
+    [t(`style.${r.style}`), 'gold'],
     ...modePills(r.mode, runOptions(r)).map((p) => (typeof p === 'string' ? p : p[0])),
-    ...(r.minutes ? [`${r.minutes} min`] : []),
+    ...(r.minutes ? [t('minutes', { n: r.minutes })] : []),
   ];
 }
 
 /** What the next solve pays: exact for the next level in Singles, typical for the smallest and biggest grids in World modes. */
 function nextBonuses(n: number): [string, string][] {
   const row = (size: number, challenge?: number): [string, string] => [
-    `Next ${size}×${size} bonus`,
-    `+${survivalBonusMs(size, n, challenge) / 1000}s`,
+    t('stat.nextBonus', { size: `${size}×${size}` }),
+    t('seconds', { n: survivalBonusMs(size, n, challenge) / 1000 }),
   ];
   if (!isSingles(layout)) return [row(6), row(24)];
   const z = world.openZones()[0] ?? layout.levelZone(layout.current());
@@ -1332,11 +1321,11 @@ function openRunPause() {
   showSeed();
   $('#run-pause-sub').innerHTML = pills(runPills(run));
   const rows: [string, string][] = [
-    ['Time left', clock(run.clockMs)],
-    ['Area cleared', areaText(runArea(run))],
-    ['Zones solved', String(run.zones)],
+    [t('stat.left'), clock(run.clockMs)],
+    [t('stat.area'), areaText(runArea(run))],
+    [t('stat.zones'), num(run.zones)],
     // Time Attack has no "time played": it is always the run length minus the time left
-    ...(run.style === 'survival' ? [['Survived', fmt(run.elapsedMs)] as [string, string]] : []),
+    ...(run.style === 'survival' ? [[t('stat.survived'), fmt(run.elapsedMs)] as [string, string]] : []),
     ...(run.style === 'survival'
       ? nextBonuses(run.zones + 1)
       : []),
@@ -1346,7 +1335,7 @@ function openRunPause() {
   if (oneSize) rows.push(...bestAndAverage(run.times ?? {}));
   $('#run-pause-stats').innerHTML = statGrid(rows);
   $('#run-pause-sizes').innerHTML = oneSize ? '' : sizeTable(run.times ?? {});
-  $('#btn-run-quit').textContent = run.style === 'survival' ? 'Save and quit' : 'Quit';
+  $('#btn-run-quit').textContent = t(run.style === 'survival' ? 'saveAndQuit' : 'quit');
   $('#btn-run-surrender').hidden = run.style !== 'survival';
   runPauseModal.hidden = false;
 }
@@ -1372,30 +1361,30 @@ function endRun(surrendered = false) {
 
 function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof getRecord>, surrendered = false) {
   $('#results-badge').hidden = !isBest;
-  $('#results-kicker').innerHTML = pills([...runPills(r), ...(surrendered ? [['Surrendered', 'dim'] as [string, string]] : [])]);
+  $('#results-kicker').innerHTML = pills([...runPills(r), ...(surrendered ? [[t('surrendered'), 'dim'] as [string, string]] : [])]);
   $('#results-kicker').className = 'results-kicker pill-row results-pills';
   const sizes = Object.keys(r.bySize).map(Number).sort((a, b) => a - b);
   const items: (string | [string, string])[] = [];
   if (r.style === 'timeattack') {
     $('#results-score').textContent = areaText(r.area);
-    $('#results-caption').textContent = 'of Shikaku cleared';
+    $('#results-caption').textContent = t('ofCleared');
     items.push(zonesText(r.zones));
   } else {
     $('#results-score').textContent = fmt(r.elapsedMs);
-    $('#results-caption').textContent = 'of Shikaku survived';
+    $('#results-caption').textContent = t('ofSurvived');
     items.push(areaText(r.area), zonesText(r.zones));
   }
   if (!isBest && previous)
-    items.push([r.style === 'timeattack' ? `Best ${areaText(previous.area)}` : `Best ${fmt(previous.survivedMs ?? 0)}`, 'gold']);
+    items.push([t('bestScore', { score: r.style === 'timeattack' ? areaText(previous.area) : fmt(previous.survivedMs ?? 0) }), 'gold']);
   $('#results-pills').innerHTML = pills(items);
   // a table with one row would only repeat the score, the zone count and the title
   $('#results-sizes').innerHTML = sizes.length >= 2
-    ? `<table><thead><tr><th>Grid</th><th>Solved</th><th>Area</th></tr></thead><tbody>${sizes
+    ? `<table><thead><tr><th>${t('grid')}</th><th>${t('solved')}</th><th>${t('areaCol')}</th></tr></thead><tbody>${sizes
         .map((n) => `<tr><td>${n}×${n}</td><td>${r.bySize[n]}</td><td>${areaText(n * n * r.bySize[n])}</td></tr>`)
         .join('')}</tbody></table>`
     : sizes.length
       ? ''
-      : '<p class="muted">No Shikaku cleared this time. Go again?</p>';
+      : `<p class="muted">${t('noneCleared')}</p>`;
   // a picture of exactly the zones this run solved, in the illustrated themes
   const cleared = sizes.flatMap((n) => Array<number>(r.bySize[n]).fill(n));
   const s = scene();
@@ -1409,7 +1398,7 @@ function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof g
 $('#btn-run-resume').addEventListener('click', closeModals);
 $('#btn-run-restart').addEventListener('click', async () => {
   if (!run) return;
-  if (!(await askConfirm({ title: 'Restart this run?', body: "You'll start again from the beginning.", ok: 'Restart', danger: true })))
+  if (!(await askConfirm({ title: t('ask.restart'), body: t('ask.restartBody'), ok: t('restart'), danger: true })))
     return;
   if (!run) return;
   const r = run;
@@ -1421,7 +1410,7 @@ $('#btn-run-quit').addEventListener('click', async () => {
   if (!run) return;
   if (
     run.style === 'timeattack' &&
-    !(await askConfirm({ title: 'Leave this run?', body: "It won't count towards your best.", ok: 'Leave', danger: true }))
+    !(await askConfirm({ title: t('ask.leaveRun'), body: t('ask.leaveRunBody'), ok: t('leave'), danger: true }))
   )
     return;
   endSession();
@@ -1430,9 +1419,9 @@ $('#btn-run-surrender').addEventListener('click', async () => {
   if (!run || run.style !== 'survival') return;
   if (
     !(await askConfirm({
-      title: 'Surrender?',
-      body: 'The run ends now. The time you survived still counts.',
-      ok: 'Surrender',
+      title: t('ask.surrender'),
+      body: t('ask.surrenderBody'),
+      ok: t('surrender'),
       danger: true,
     }))
   )
@@ -1449,12 +1438,6 @@ $('#btn-again').addEventListener('click', () => {
 $('#btn-results-menu').addEventListener('click', endSession);
 
 // ---------- menu ----------
-const STYLE_PITCH: Record<PlayStyle, string> = {
-  infinity: "Explore your own Shikaku at your own pace. It's saved, so you can always pick up where you left off.",
-  timeattack: 'Beat the clock. Clear as much Shikaku ground as you can before time runs out.',
-  survival: 'Every Shikaku you solve buys you more time. How long can you last?',
-};
-
 const menuEl = $('#menu');
 let menuStyle: PlayStyle | null = null;
 /** The extra home-menu pages (none while home or a play style is shown). */
@@ -1485,13 +1468,13 @@ function hideLoading() {
   window.clearTimeout(loadingTimer);
   loadingEl.hidden = true;
 }
-function ago(t: number) {
-  const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) return 'Just now';
-  if (m < 60) return `${m} min ago`;
+function ago(at: number) {
+  const m = Math.round((Date.now() - at) / 60000);
+  if (m < 1) return t('justNow');
+  if (m < 60) return t('minAgo', { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  return `${Math.round(h / 24)} d ago`;
+  if (h < 24) return t('hoursAgo', { n: h });
+  return t('daysAgo', { n: Math.round(h / 24) });
 }
 
 function showHome() {
@@ -1503,14 +1486,14 @@ function showHome() {
 
 /** The Infinity save played last, in any mode. */
 function lastPlayed(): { mode: ModeId; opts: ModeOptions; text: [string, string] } | null {
-  const [last] = (Object.keys(MODE_NAMES) as ModeId[])
+  const [last] = MODE_IDS
     .flatMap((mode) => savedOptions(mode).map((x) => ({ mode, ...x })))
     .sort((a, b) => b.summary.lastPlayed - a.summary.lastPlayed);
   if (!last) return null;
   const { mode, opts } = last;
   const solved = last.summary.zonesSolved;
   const text: [string, string] =
-    MODE_FAMILY[mode] === 'singles' ? [`Continue level ${solved + 1}`, modeName(mode, opts)] : [`Continue ${MODE_NAMES[mode]}`, `${solved} solved`];
+    MODE_FAMILY[mode] === 'singles' ? [t('continueLevel', { n: solved + 1 }), modeName(mode, opts)] : [t('continueMode', { mode: t(`mode.${mode}`) }), t('nSolved', { n: solved })];
   return { mode, opts, text };
 }
 const resumeLast = $('#btn-resume-last');
@@ -1532,8 +1515,8 @@ function showStyle(style: PlayStyle) {
   menuStyle = style;
   menuPage = null;
   showScreen('#menu-style');
-  $('#style-title').textContent = STYLE_NAMES[style];
-  $('#style-pitch').textContent = STYLE_PITCH[style];
+  $('#style-title').textContent = t(`style.${style}`);
+  $('#style-pitch').textContent = t(`pitch.${style}`);
   $('#infinity-panel').hidden = style !== 'infinity';
   $('#run-panel').hidden = style === 'infinity';
   if (style === 'infinity') renderInfinity();
@@ -1544,13 +1527,13 @@ function showStyle(style: PlayStyle) {
 /** 2×2 animated mode cards: Singles on top, World below. */
 function renderModeCards(container: HTMLElement, opts: { selected?: ModeId; saved?: (m: ModeId) => boolean }) {
   container.innerHTML = MODE_ROWS.map(
-    (row) => `<div class="family"><div class="family-label">${row.label}</div><div class="family-row">${row.modes
+    (row) => `<div class="family"><div class="family-label">${t(`family.${row.family}`)}</div><div class="family-row">${row.modes
       .map(
         (m) => `<button class="mode-tile" data-mode="${m}" aria-pressed="${opts.selected === m}">
-          <span class="saved-dot" ${opts.saved?.(m) ? '' : 'hidden'} title="Saved game"></span>
+          <span class="saved-dot" ${opts.saved?.(m) ? '' : 'hidden'} title="${t('savedGame')}"></span>
           ${modeArt(m)}
-          <div class="mode-tile-name">${MODE_NAMES[m]}</div>
-          <div class="mode-tile-hook">${MODE_HOOKS[m]}</div>
+          <div class="mode-tile-name">${t(`mode.${m}`)}</div>
+          <div class="mode-tile-hook">${t(`hook.${m}`)}</div>
         </button>`,
       )
       .join('')}</div></div>`,
@@ -1577,8 +1560,8 @@ function openModeSheet(m: ModeId) {
   const last = savedOptions(m)[0]?.opts;
   if (last) sheetPick = { ...sheetPick, ...last };
   $('#mode-sheet-art').innerHTML = modeArt(m);
-  $('#mode-sheet-title').textContent = MODE_NAMES[m];
-  $('#mode-sheet-desc').textContent = MODE_DESCRIPTIONS[m];
+  $('#mode-sheet-title').textContent = t(`mode.${m}`);
+  $('#mode-sheet-desc').textContent = t(`desc.${m}`);
   renderSheet();
   modeSheet.hidden = false;
   scheduleFit();
@@ -1590,14 +1573,14 @@ function renderSheet() {
   $('#mode-sheet-save').innerHTML = sum
     ? pills([
         // the option (difficulty or grid size) is the one highlighted in the picker below
-        [MODE_FAMILY[m] === 'singles' ? `Level ${sum.zonesSolved + 1}` : `${sum.zonesSolved} solved`, 'gold'],
-        ...(m === 'mosaic' ? [formatMetres(sum.farthestM)] : m === 'journey' ? [`Depth ${sum.deepest || 1}`] : []),
-        `${fmt(sum.totalPlayMs)} played`,
+        [MODE_FAMILY[m] === 'singles' ? t('level', { n: sum.zonesSolved + 1 }) : t('nSolved', { n: sum.zonesSolved }), 'gold'],
+        ...(m === 'mosaic' ? [formatMetres(sum.farthestM)] : m === 'journey' ? [t('depth', { n: sum.deepest || 1 })] : []),
+        t('played', { time: fmt(sum.totalPlayMs) }),
         [ago(sum.lastPlayed), 'dim'],
       ])
-    : pills([['Not started yet', 'dim']]);
+    : pills([[t('notStarted'), 'dim']]);
   $('#mode-continue-row').hidden = !sum;
-  $('#btn-mode-new').textContent = sum ? 'New' : 'Start';
+  $('#btn-mode-new').textContent = t(sum ? 'new' : 'start');
   $('#btn-mode-new').className = sum ? 'secondary' : 'primary';
   renderSheetOption();
 }
@@ -1608,15 +1591,15 @@ function renderSheetOption() {
   if (box.hidden) return;
   const seg = $('#mode-sheet-option-seg');
   const saved = new Set(savedOptions(sheetMode).map((x) => modeVariant(sheetMode, x.opts)));
-  const dot = (o: ModeOptions) => (saved.has(modeVariant(sheetMode, o)) ? '<span class="seg-dot" title="Saved game"></span>' : '');
+  const dot = (o: ModeOptions) => (saved.has(modeVariant(sheetMode, o)) ? `<span class="seg-dot" title="${t('savedGame')}"></span>` : '');
   if (sheetMode === 'classic') {
-    $('#mode-sheet-option-label').textContent = 'Challenge';
+    $('#mode-sheet-option-label').textContent = t('challenge');
     seg.innerHTML = DIFFICULTIES.map(
       (d) =>
-        `<button class="seg-btn" data-diff="${d}" role="radio" aria-checked="${sheetPick.difficulty === d}">${DIFFICULTY_NAMES[d]}${dot({ difficulty: d })}</button>`,
+        `<button class="seg-btn" data-diff="${d}" role="radio" aria-checked="${sheetPick.difficulty === d}">${t(`difficulty.${d}`)}${dot({ difficulty: d })}</button>`,
     ).join('');
   } else {
-    $('#mode-sheet-option-label').textContent = 'Grid';
+    $('#mode-sheet-option-label').textContent = t('grid');
     seg.innerHTML = FOCUSED_SIZES.map(
       (n) => `<button class="seg-btn" data-size="${n}" role="radio" aria-checked="${sheetPick.size === n}">${n}×${n}${dot({ size: n })}</button>`,
     ).join('');
@@ -1643,7 +1626,7 @@ $('#btn-mode-delete').addEventListener('click', async () => {
   const m = sheetMode;
   const opts = sheetOpts();
   const name = modeName(m, opts);
-  if (!(await askConfirm({ title: 'Delete this save?', body: `Your ${name} progress will be gone.`, ok: 'Delete', danger: true })))
+  if (!(await askConfirm({ title: t('ask.deleteSave'), body: t('ask.deleteSaveBody', { name }), ok: t('delete'), danger: true })))
     return;
   clearSave(m, opts);
   renderSheet();
@@ -1677,21 +1660,25 @@ function renderRunPanel() {
           ? [[areaText(rec.area), 'gold'], zonesText(rec.zones)]
           : [[fmt(rec.survivedMs ?? 0), 'gold'], areaText(rec.area), zonesText(rec.zones)],
       )
-    : pills([['No record yet', 'dim']]);
+    : pills([[t('noRecord'), 'dim']]);
   const slot = style === 'survival' ? loadSurvival(c.mode, opts) : null;
   $('#sv-saved').hidden = !slot;
   $('#btn-run-start').hidden = !!slot;
   if (slot)
     $('#sv-saved-pills').innerHTML = pills([
-      [`${clock(slot.run.clockMs)} left`, 'gold'],
+      [t('timeLeft', { time: clock(slot.run.clockMs) }), 'gold'],
       areaText(slot.run.area + placedArea(slot.save)),
       zonesText(slot.run.zones),
-      `${fmt(slot.run.elapsedMs)} survived`,
+      t('timeSurvived', { time: fmt(slot.run.elapsedMs) }),
     ]);
 }
-$('#run-sizes').innerHTML = FOCUSED_SIZES.map((n) => `<button class="seg-btn" data-size="${n}" role="radio">${n}×${n}</button>`).join('');
-$('#run-diffs').innerHTML = DIFFICULTIES.map((d) => `<button class="seg-btn" data-diff="${d}" role="radio">${DIFFICULTY_NAMES[d]}</button>`).join('');
-$('#run-minutes').innerHTML = TA_MINUTES.map((n) => `<button class="seg-btn" data-minutes="${n}" role="radio">${n} min</button>`).join('');
+/** The choices of the run setup; renderRunPanel marks the current ones. */
+function renderRunOptions() {
+  $('#run-sizes').innerHTML = FOCUSED_SIZES.map((n) => `<button class="seg-btn" data-size="${n}" role="radio">${n}×${n}</button>`).join('');
+  $('#run-diffs').innerHTML = DIFFICULTIES.map((d) => `<button class="seg-btn" data-diff="${d}" role="radio">${t(`difficulty.${d}`)}</button>`).join('');
+  $('#run-minutes').innerHTML = TA_MINUTES.map((n) => `<button class="seg-btn" data-minutes="${n}" role="radio">${t('minutes', { n })}</button>`).join('');
+}
+renderRunOptions();
 function updateChoice(change: (c: RunChoice) => void) {
   change(choice());
   savePrefs(prefs);
@@ -1721,20 +1708,20 @@ $('#btn-sv-continue').addEventListener('click', () => {
 $('#btn-sv-delete').addEventListener('click', async () => {
   const c = choice();
   const name = modeName(c.mode, choiceOptions(c));
-  if (!(await askConfirm({ title: 'Delete this run?', body: `Your ${name} Survival run will be gone.`, ok: 'Delete', danger: true })))
+  if (!(await askConfirm({ title: t('ask.deleteRun'), body: t('ask.deleteRunBody', { name }), ok: t('delete'), danger: true })))
     return;
   clearSurvival(c.mode, choiceOptions(c));
   renderRunPanel();
 });
 $('#btn-sv-new').addEventListener('click', async () => {
   const c = choice();
-  if (!(await askConfirm({ title: 'Start a new run?', body: 'Your run in progress will be lost.', ok: 'Start new run', danger: true })))
+  if (!(await askConfirm({ title: t('ask.newRun'), body: t('ask.newRunBody'), ok: t('ask.newRunOk'), danger: true })))
     return;
   clearSurvival(c.mode, choiceOptions(c));
   startRun(newRun('survival', c.mode, choiceOptions(c)));
 });
 
-document.querySelectorAll<HTMLButtonElement>('.style-btn').forEach((b) =>
+document.querySelectorAll<HTMLButtonElement>('.style-btn[data-style]').forEach((b) =>
   b.addEventListener('click', () => showStyle(b.dataset.style as PlayStyle)),
 );
 $('#btn-back').addEventListener('click', showHome);
@@ -1753,12 +1740,12 @@ function renderSeedPreview() {
   const p = code ? parseSeedCode(code) : null;
   seedPlay.disabled = !p;
   if (!code) return setHtml($('#seed-preview'), '');
-  if (!p) return setHtml($('#seed-preview'), pills([['Not a valid seed', 'dim']]));
+  if (!p) return setHtml($('#seed-preview'), pills([[t('badSeed'), 'dim']]));
   setHtml(
     $('#seed-preview'),
     pills([
       ...modePills(p.mode, p.opts),
-      ...(p.version !== SCHEMA ? [['From another version: the world may differ', 'dim'] as [string, string]] : []),
+      ...(p.version !== SCHEMA ? [[t('oldSeed'), 'dim'] as [string, string]] : []),
     ]),
   );
 }
@@ -1787,20 +1774,21 @@ function renderProfile() {
   const p = loadProfile();
   const runs = p.runs.timeattack + p.runs.survival;
   $('#profile-since').textContent = p.zonesSolved
-    ? `All-time statistics since ${new Date(p.since).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}.`
-    : 'Your all-time statistics across every mode will show up here.';
+    ? t('since', { date: longDate(p.since) })
+    : t('noStats');
   $('#profile-grid').innerHTML = statGrid([
-    ['Zones solved', p.zonesSolved.toLocaleString('en-US')],
-    ['Area cleared', areaText(p.area)],
-    ['Time solving', fmt(p.totalSolveMs)],
-    ['Average solve', p.zonesSolved ? fmt(p.totalSolveMs / p.zonesSolved) : '–'],
-    ['Runs finished', String(runs)],
-    ['Total play time', fmt(p.totalPlayMs)],
+    [t('stat.zones'), num(p.zonesSolved)],
+    [t('stat.area'), areaText(p.area)],
+    [t('stat.solving'), fmt(p.totalSolveMs)],
+    [t('stat.average'), p.zonesSolved ? fmt(p.totalSolveMs / p.zonesSolved) : '–'],
+    [t('stat.runs'), num(runs)],
+    [t('stat.played'), fmt(p.totalPlayMs)],
   ]);
   $('#profile-styles').innerHTML = pills(
-    (['infinity', 'timeattack', 'survival'] as PlayStyle[]).map((s) => [`${STYLE_NAMES[s]} ${p.byStyle[s].toLocaleString('en-US')}`, p.byStyle[s] ? 'gold' : 'dim']),
+    (['infinity', 'timeattack', 'survival'] as PlayStyle[]).map((s) => [`${t(`style.${s}`)} ${num(p.byStyle[s])}`, p.byStyle[s] ? 'gold' : 'dim']),
   );
   $('#profile-sizes').innerHTML = sizeTable(p.bySize);
+  renderLanguagePicker();
   renderThemePicker();
 }
 
@@ -1818,6 +1806,38 @@ function refreshArt() {
   if (menuStyle === 'infinity') renderInfinity();
   else if (menuStyle) renderRunPanel();
 }
+
+// ----- Language picker (Profile) -----
+const languagePicker = $<HTMLSelectElement>('#language-picker');
+function renderLanguagePicker() {
+  const picked = pickedLanguage();
+  languagePicker.innerHTML =
+    `<option value="">${esc(t('deviceLanguage', { name: LANGUAGES[deviceLanguage()].name }))}</option>` +
+    Object.entries(LANGUAGES)
+      .map(([code, l]) => `<option value="${esc(code)}" lang="${esc(code)}">${esc(l.name)}</option>`)
+      .join('');
+  languagePicker.value = picked ?? '';
+}
+languagePicker.addEventListener('change', () => pickLanguage(languagePicker.value || null));
+// the device's language changed while the game is open
+window.addEventListener('languagechange', applyLanguage);
+/** Write everything on screen again in the new language (index.html's own texts already are). */
+onLanguageChange(() => {
+  dirty = true;
+  renderRunOptions();
+  if (inGame) {
+    renderSessionMode();
+    renderHelpMode();
+    updateHud();
+    if (!pauseModal.hidden || !runPauseModal.hidden) openPause();
+    if (!coachModal.hidden) openCoach();
+  } else if (menuPage === 'profile') renderProfile();
+  else if (menuPage === 'seeded') renderSeedPreview();
+  else if (menuStyle) showStyle(menuStyle);
+  else renderResumeLast();
+  if (!modeSheet.hidden) openModeSheet(sheetMode);
+  scheduleFit();
+});
 
 // ----- Theme picker (Profile): each card is a small preview drawn in its own theme -----
 /** The CSS variables a picker card needs to show a theme, independent of the theme in use. */
@@ -1844,24 +1864,24 @@ function renderThemePicker() {
   const active = currentTheme().id;
   const piece = (cls: string, colour: string, n: number) => `<span class="tc-piece ${cls}" style="--c:${colour}">${n}</span>`;
   $('#theme-picker').innerHTML = allThemes()
-    .map((t) => {
-      const p = t.board.pieces;
+    .map((theme) => {
+      const p = theme.board.pieces;
       const board =
         piece('tc-a', p[0], 2) +
         piece('tc-b', p[3], 2) +
         '<span class="tc-cell"></span><span class="tc-cell"></span>' +
         piece('tc-c', p[2], 3) +
         '<span class="tc-cell tc-clue">3</span><span class="tc-cell"></span><span class="tc-cell"></span>';
-      const on = t.id === active;
-      return `<button class="theme-card" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-theme-id="${esc(t.id)}" data-style="${esc(t.board.pieceStyle)}" style="${esc(themeCardVars(t))}">
+      const on = theme.id === active;
+      return `<button class="theme-card" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-theme-id="${esc(theme.id)}" data-style="${esc(theme.board.pieceStyle)}" style="${esc(themeCardVars(theme))}">
         <span class="tc-board" aria-hidden="true">${board}</span>
-        <span class="tc-name">${esc(t.name)}</span>
+        <span class="tc-name">${esc(themeName(theme))}</span>
         <span class="tc-check" aria-hidden="true">✓</span>
       </button>`;
     })
     .join('');
   // the previews are only true to life in their own fonts (each is a small file)
-  for (const t of allThemes()) void loadThemeFonts(t);
+  for (const theme of allThemes()) void loadThemeFonts(theme);
   scheduleFit();
 }
 function chooseTheme(id: string) {
@@ -1888,28 +1908,28 @@ $('#btn-profile').addEventListener('click', showProfile);
 $('#btn-profile-back').addEventListener('click', showHome);
 $('#btn-delete-stats').addEventListener('click', async () => {
   const ok = await askConfirm({
-    title: 'Delete statistics?',
-    body: 'Your all-time statistics and personal bests will be gone. Your saved games stay.',
-    ok: 'Delete',
+    title: t('ask.deleteStats'),
+    body: t('ask.deleteStatsBody'),
+    ok: t('delete'),
     danger: true,
   });
   if (!ok) return;
   deleteStatistics();
   clearRecords();
   renderProfile();
-  menuStatus('Statistics deleted');
+  menuStatus(t('statsDeleted'));
 });
 $('#btn-reset-progress').addEventListener('click', async () => {
   const ok = await askConfirm({
-    title: 'Reset progress?',
-    body: 'Every saved world, level and Survival run in progress will be gone. Your statistics stay.',
-    ok: 'Reset',
+    title: t('ask.reset'),
+    body: t('ask.resetBody'),
+    ok: t('ask.resetOk'),
     danger: true,
   });
   if (!ok) return;
   resetProgress();
   renderProfile();
-  menuStatus('Progress reset');
+  menuStatus(t('progressReset'));
 });
 
 // ---------- phone apps: back button and backgrounding ----------

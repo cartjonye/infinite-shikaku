@@ -78,6 +78,5 @@ export const toybox: Scene = {
   props: (_slot, w, h, rnd) => [{ sprite: ['happy', 'open', 'wink'][Math.floor(rnd() * 3)], x: w / 2, y: h / 2, scale: Math.min(1.7, Math.max(1, Math.min(w, h) * 0.8)) }],
   signs: false,
   frame: ['#3541B8', '#232B87'],
-  solved: 'Perfect fit!',
   confetti: TOYBOX_PIECES.slice(0, 8),
 };

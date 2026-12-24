@@ -4,7 +4,7 @@
  * and Time Attack and Survival solves count too.
  */
 import { kv } from './kv';
-import { MODE_NAMES, type ModeId } from './layouts';
+import { MODE_IDS } from './layouts';
 import { PREFIX, SCHEMA, clearSave, loadSave, modeOptionsList, type SizeStats } from './storage';
 import { clearSurvival, type RunStyle } from './runs';
 
@@ -31,7 +31,6 @@ export interface Profile {
 }
 
 const PROFILE_KEY = `${PREFIX}profile`;
-const ALL_MODES = Object.keys(MODE_NAMES) as ModeId[];
 
 export const emptyProfile = (): Profile => ({
   v: SCHEMA,
@@ -48,7 +47,7 @@ export const emptyProfile = (): Profile => ({
 /** A first profile built from the stats already in the player's saves. */
 function seedFromSaves(): Profile {
   const p = emptyProfile();
-  for (const mode of ALL_MODES)
+  for (const mode of MODE_IDS)
     for (const opts of modeOptionsList(mode)) {
       const d = loadSave(mode, opts);
       if (!d) continue;
@@ -155,7 +154,7 @@ export function deleteStatistics() {
 
 /** Reset progress: delete every Infinity save and every Survival run in progress. Statistics are kept. */
 export function resetProgress() {
-  for (const mode of ALL_MODES)
+  for (const mode of MODE_IDS)
     for (const opts of modeOptionsList(mode)) {
       clearSave(mode, opts);
       clearSurvival(mode, opts);

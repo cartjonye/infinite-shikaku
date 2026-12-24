@@ -78,8 +78,8 @@ export const classic: Theme = {
   name: 'Classic',
   /**
    * What one cell is called wherever a size is shown ("36 tiles cleared", "+64 tiles"):
-   * an id from src/theme/units.ts, which holds the words. Pick something the theme's
-   * look is made of, or add a unit there.
+   * an id from src/theme/units.ts, whose words are in src/i18n/languages. Pick
+   * something the theme's look is made of, or add a unit there.
    */
   unit: 'tiles',
   /**
