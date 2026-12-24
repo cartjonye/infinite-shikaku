@@ -11,6 +11,7 @@ import type { Theme } from '../types';
 export const neon: Theme = {
   id: 'neon',
   name: 'Neon',
+  unit: 'pixels',
   dark: true,
   fonts: {
     ui: `"Lexend Variable", ${SYSTEM_STACK}`,

@@ -15,6 +15,7 @@ import type { Theme } from '../types';
 export const tetromino: Theme = {
   id: 'tetromino',
   name: 'Tetromino',
+  unit: 'blocks',
   dark: true,
   fonts: {
     ui: `"Lexend Variable", ${SYSTEM_STACK}`,

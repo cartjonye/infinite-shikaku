@@ -73,7 +73,7 @@ import {
   type PlayStyle,
 } from './profile';
 import { World } from './world';
-import { allThemes, applyTheme, currentTheme, loadThemeFonts, onThemeChange, saveThemeId, type Theme } from './theme';
+import { allThemes, applyTheme, areaText, currentTheme, loadThemeFonts, onThemeChange, saveThemeId, type Theme } from './theme';
 import { ZoneCache } from './zones';
 import { pacing } from './pacing';
 import { SCENES } from './scenes';
@@ -516,7 +516,7 @@ let solveCardTimer: number | undefined;
 /** Illustrated themes: the solve card under the board, in place of the plain toast. */
 function showSolveCard(ms: number, z: Zone, best?: string) {
   solveCard.querySelector('.solve-title')!.textContent = t(`done.${scene()!.id}`);
-  solveCard.querySelector('.solve-sub')!.innerHTML = `${t('solvedArea', { time: fmt(ms), area: area(z.size * z.size) })}${best ? `<div class="pill-row">${pills([[best, 'gold']])}</div>` : ''}`;
+  solveCard.querySelector('.solve-sub')!.innerHTML = `${t('solvedArea', { time: fmt(ms), area: areaText(z.size * z.size) })}${best ? `<div class="pill-row">${pills([[best, 'gold']])}</div>` : ''}`;
   solveCard.classList.add('show');
   window.clearTimeout(solveCardTimer);
   solveCardTimer = window.setTimeout(hideSolveCard, 2600);
@@ -640,7 +640,6 @@ function setHtml(el: HTMLElement, html: string) {
     el.dataset.html = html;
   }
 }
-const area = (n: number) => `${num(n)} m²`;
 /** A run's area so far: solved zones plus every cell covered on unsolved ones. */
 const runArea = (r: RunState) => (runPhase === 'over' ? r.area : r.area + placedArea(save));
 const zonesText = (n: number) => t('zones', { n });
@@ -697,7 +696,7 @@ function updateHud() {
     timerEl.classList.remove('idle');
     timerEl.classList.toggle('low', runPhase === 'live' && !countdownActive && run.clockMs < 10_000);
     // the zone count is the gold counter by the buttons
-    setHtml(runPillsEl, pills([[area(runArea(run)), 'gold']]));
+    setHtml(runPillsEl, pills([[areaText(runArea(run)), 'gold']]));
     solvedCount.textContent = String(run.zones);
   } else timerEl.classList.remove('low');
   runPillsEl.hidden = !run;
@@ -883,7 +882,7 @@ function modePills(mode: ModeId, opts: ModeOptions = {}): (string | [string, str
 }
 function renderStats() {
   const st = save.stats;
-  // total area of every solved zone, in square cells (1 cell = 1 m)
+  // total area of every solved zone, in cells
   let total = 0;
   for (const [n, b] of Object.entries(st.bySize)) total += Number(n) * Number(n) * b.solved;
   total += placedArea(save); // plus every cell already covered on unsolved zones
@@ -891,7 +890,7 @@ function renderStats() {
   const oneSize = solvedSizes(st.bySize) === 1;
   const rows: [string, string][] = [
     [t('stat.zones'), num(st.zonesSolved)],
-    [t('stat.area'), area(total)],
+    [t('stat.area'), areaText(total)],
     [t('stat.solving'), fmt(st.totalSolveMs)],
     ...(save.mode === 'mosaic'
       ? [[t('stat.farthest'), formatMetres(st.farthestM)] as [string, string]]
@@ -1265,7 +1264,7 @@ function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   recordSolve(run.style, z.size, ms);
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
-  floatText(z, run.style === 'survival' ? t('seconds', { n: Math.round(bonus / 1000) }) : `+${area(z.size * z.size)}`);
+  floatText(z, run.style === 'survival' ? t('seconds', { n: Math.round(bonus / 1000) }) : `+${areaText(z.size * z.size)}`);
   const bigger = layout.expansionBanner ? newlyOpen.find((o) => !save.seenSizes.includes(o.size)) : undefined;
   if (bigger) {
     save.seenSizes.push(bigger.size);
@@ -1297,7 +1296,7 @@ function openRunPause() {
   $('#run-pause-sub').innerHTML = pills(runPills(run));
   const rows: [string, string][] = [
     [t('stat.left'), clock(run.clockMs)],
-    [t('stat.area'), area(runArea(run))],
+    [t('stat.area'), areaText(runArea(run))],
     [t('stat.zones'), num(run.zones)],
     // Time Attack has no "time played": it is always the run length minus the time left
     ...(run.style === 'survival' ? [[t('stat.survived'), fmt(run.elapsedMs)] as [string, string]] : []),
@@ -1347,21 +1346,21 @@ function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof g
   const sizes = Object.keys(r.bySize).map(Number).sort((a, b) => a - b);
   const items: (string | [string, string])[] = [];
   if (r.style === 'timeattack') {
-    $('#results-score').textContent = area(r.area);
+    $('#results-score').textContent = areaText(r.area);
     $('#results-caption').textContent = t('ofCleared');
     items.push(zonesText(r.zones));
   } else {
     $('#results-score').textContent = fmt(r.elapsedMs);
     $('#results-caption').textContent = t('ofSurvived');
-    items.push(area(r.area), zonesText(r.zones));
+    items.push(areaText(r.area), zonesText(r.zones));
   }
   if (!isBest && previous)
-    items.push([t('bestScore', { score: r.style === 'timeattack' ? area(previous.area) : fmt(previous.survivedMs ?? 0) }), 'gold']);
+    items.push([t('bestScore', { score: r.style === 'timeattack' ? areaText(previous.area) : fmt(previous.survivedMs ?? 0) }), 'gold']);
   $('#results-pills').innerHTML = pills(items);
   // a table with one row would only repeat the score, the zone count and the title
   $('#results-sizes').innerHTML = sizes.length >= 2
     ? `<table><thead><tr><th>${t('grid')}</th><th>${t('solved')}</th><th>${t('areaCol')}</th></tr></thead><tbody>${sizes
-        .map((n) => `<tr><td>${n}×${n}</td><td>${r.bySize[n]}</td><td>${area(n * n * r.bySize[n])}</td></tr>`)
+        .map((n) => `<tr><td>${n}×${n}</td><td>${r.bySize[n]}</td><td>${areaText(n * n * r.bySize[n])}</td></tr>`)
         .join('')}</tbody></table>`
     : sizes.length
       ? ''
@@ -1638,8 +1637,8 @@ function renderRunPanel() {
   $('#run-best').innerHTML = rec
     ? pills(
         style === 'timeattack'
-          ? [[area(rec.area), 'gold'], zonesText(rec.zones)]
-          : [[fmt(rec.survivedMs ?? 0), 'gold'], area(rec.area), zonesText(rec.zones)],
+          ? [[areaText(rec.area), 'gold'], zonesText(rec.zones)]
+          : [[fmt(rec.survivedMs ?? 0), 'gold'], areaText(rec.area), zonesText(rec.zones)],
       )
     : pills([[t('noRecord'), 'dim']]);
   const slot = style === 'survival' ? loadSurvival(c.mode, opts) : null;
@@ -1648,7 +1647,7 @@ function renderRunPanel() {
   if (slot)
     $('#sv-saved-pills').innerHTML = pills([
       [t('timeLeft', { time: clock(slot.run.clockMs) }), 'gold'],
-      area(slot.run.area + placedArea(slot.save)),
+      areaText(slot.run.area + placedArea(slot.save)),
       zonesText(slot.run.zones),
       t('timeSurvived', { time: fmt(slot.run.elapsedMs) }),
     ]);
@@ -1702,7 +1701,7 @@ $('#btn-sv-new').addEventListener('click', async () => {
   startRun(newRun('survival', c.mode, choiceOptions(c)));
 });
 
-document.querySelectorAll<HTMLButtonElement>('.style-btn').forEach((b) =>
+document.querySelectorAll<HTMLButtonElement>('.style-btn[data-style]').forEach((b) =>
   b.addEventListener('click', () => showStyle(b.dataset.style as PlayStyle)),
 );
 $('#btn-back').addEventListener('click', showHome);
@@ -1759,7 +1758,7 @@ function renderProfile() {
     : t('noStats');
   $('#profile-grid').innerHTML = statGrid([
     [t('stat.zones'), num(p.zonesSolved)],
-    [t('stat.area'), area(p.area)],
+    [t('stat.area'), areaText(p.area)],
     [t('stat.solving'), fmt(p.totalSolveMs)],
     [t('stat.average'), p.zonesSolved ? fmt(p.totalSolveMs / p.zonesSolved) : '–'],
     [t('stat.runs'), num(runs)],
@@ -1869,7 +1868,7 @@ function chooseTheme(id: string) {
   if (id === currentTheme().id) return;
   applyTheme(id);
   saveThemeId(id);
-  renderThemePicker();
+  renderProfile(); // the picker, and the area in the new theme's unit
   $<HTMLElement>(`#theme-picker [data-theme-id="${CSS.escape(id)}"]`)?.focus();
 }
 $('#theme-picker').addEventListener('click', (e) => {

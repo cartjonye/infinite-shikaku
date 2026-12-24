@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LANGUAGES, applyLanguage, currentLanguage, longDate, matchLanguage, onLanguageChange, pickLanguage, pickedLanguage, t, themeName, type Language, type MessageKey } from '../src/i18n';
 import en from '../src/i18n/languages/en.json';
+import { allThemes } from '../src/theme';
 
 const KEYS = Object.keys(en.texts) as MessageKey[];
 const forms = (m: unknown): string[] => (typeof m === 'string' ? [m] : Object.values(m as object));
@@ -97,6 +98,9 @@ describe('texts', () => {
     delete LANGUAGES.id.texts.undo;
     expect(t('undo')).toBe('Undo');
     LANGUAGES.id.texts.undo = undo;
+  });
+  it('has a name for every built-in theme', () => {
+    for (const theme of allThemes()) expect(en.texts[`theme.${theme.id}` as MessageKey], theme.id).toBe(theme.name);
   });
   it('translates theme names, and keeps the name of a theme without one', () => {
     pickLanguage('id');

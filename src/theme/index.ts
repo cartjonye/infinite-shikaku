@@ -3,6 +3,7 @@
  * browser colour) and tells listeners such as the board renderer. Theme objects
  * live in ./themes; the guide to making one is ./themes/classic.ts.
  */
+import { t as text } from '../i18n';
 import { KEY_PREFIX, kv } from '../kv';
 import { channels, parseColour } from './colour';
 import { LATIN_RANGE } from './fonts';
@@ -24,6 +25,10 @@ const listeners = new Set<(t: Theme) => void>();
 
 /** The theme in use. */
 export const currentTheme = (): Theme => current;
+
+/** A number of cells in the theme's own unit and the current language: "36 m²", "1 room", "1,250 tiles". */
+export const areaText = (cells: number, t: Theme = current): string =>
+  text(`unit.${t.unit}`, { n: cells });
 
 /** Call fn whenever the theme changes. Returns a function that stops listening. */
 export function onThemeChange(fn: (t: Theme) => void): () => void {

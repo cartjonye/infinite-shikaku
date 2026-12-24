@@ -61,7 +61,10 @@ function shrink(el: HTMLElement, minScale: number): boolean {
 
 /** Fit every visible element that needs it. */
 export function fitAll(root: ParentNode = document): void {
-  root.querySelectorAll<HTMLElement>(FIT_SELECTOR).forEach((el) => fitText(el));
+  root.querySelectorAll<HTMLElement>(FIT_SELECTOR).forEach((el) =>
+    // the big score starts very large, and a long unit in a wide font needs more room
+    fitText(el, el.matches('.results-score') ? 0.5 : undefined),
+  );
 }
 
 let pending = 0;

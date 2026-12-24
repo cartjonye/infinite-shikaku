@@ -29,6 +29,35 @@
     "nSolved": "{n} solved",
     "minutes": "{n} min",
     "seconds": "+{n}s",
+    "unit.m2": "{n} m²",
+    "unit.tiles": {
+      "one": "{n} tile",
+      "other": "{n} tiles"
+    },
+    "unit.cubes": {
+      "one": "{n} cube",
+      "other": "{n} cubes"
+    },
+    "unit.rooms": {
+      "one": "{n} room",
+      "other": "{n} rooms"
+    },
+    "unit.squares": {
+      "one": "{n} square",
+      "other": "{n} squares"
+    },
+    "unit.pixels": {
+      "one": "{n} pixel",
+      "other": "{n} pixels"
+    },
+    "unit.mats": {
+      "one": "{n} mat",
+      "other": "{n} mats"
+    },
+    "unit.blocks": {
+      "one": "{n} block",
+      "other": "{n} blocks"
+    },
     "mode.classic": "Classic",
     "mode.focused": "Focused",
     "mode.journey": "Journey",
@@ -197,7 +226,7 @@
     "progressReset": "Progress reset",
     "theme.countryside": "Countryside",
     "theme.toybox": "Toybox",
-    "theme.night": "Night windows",
+    "theme.night-windows": "Night windows",
     "theme.classic": "Classic",
     "theme.paper": "Paper",
     "theme.neon": "Neon",

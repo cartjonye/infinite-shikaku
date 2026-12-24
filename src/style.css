@@ -547,7 +547,7 @@ body:not(.in-game) #board { filter: var(--menu-backdrop); }
 }
 label.profile-label { display: block; }
 /* theme picker: every card previews its own theme (its colours arrive as --tc-* on the card) */
-.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .theme-card {
   position: relative;
   display: flex;
