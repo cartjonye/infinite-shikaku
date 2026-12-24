@@ -12,6 +12,7 @@ import type { Theme } from '../types';
 export const paper: Theme = {
   id: 'paper',
   name: 'Paper',
+  unit: 'squares',
   dark: false,
   fonts: {
     ui: `"Nunito Variable", ${SYSTEM_STACK}`,

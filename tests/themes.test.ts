@@ -4,6 +4,7 @@ import {
   DEFAULT_THEME,
   allThemes,
   applyTheme,
+  areaText,
   bootThemeId,
   currentTheme,
   faviconSvg,
@@ -131,6 +132,11 @@ describe('registerTheme', () => {
       expect(message).toContain(part);
   });
 
+  it('checks the size unit', () => {
+    for (const unit of [undefined, 'acres', ['tile', 'tiles']])
+      expect(themeProblems(broken((x) => (x.unit = unit)))).toEqual([expect.stringContaining('unit must be one of')]);
+  });
+
   it('checks the scene and the main-button colours', () => {
     expect(themeProblems(broken((x) => (x.scene = 'moonbase')))).toHaveLength(1);
     expect(themeProblems(broken((x) => (x.scene = 'toybox')))).toEqual([]);
@@ -144,6 +150,13 @@ describe('registerTheme', () => {
 });
 
 describe('theme runtime', () => {
+  it('shows sizes in the current theme\'s unit, singular for one cell', () => {
+    applyTheme('countryside');
+    expect([areaText(1), areaText(1250)]).toEqual(['1 m²', '1,250 m²']);
+    applyTheme('night-windows');
+    expect([areaText(0), areaText(1), areaText(1250)]).toEqual(['0 rooms', '1 room', '1,250 rooms']);
+  });
+
   it('saves the choice, and falls back to the default for unknown or missing ids', () => {
     expect(loadThemeId()).toBe(DEFAULT_THEME.id);
     mem.set('infinite-shikaku:theme', 'gone-theme');

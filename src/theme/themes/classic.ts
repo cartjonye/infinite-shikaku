@@ -77,6 +77,12 @@ export const classic: Theme = {
   /** Shown in the theme picker. Keep it short: one or two words. */
   name: 'Classic',
   /**
+   * What one cell is called wherever a size is shown ("36 tiles cleared", "+64 tiles"):
+   * an id from src/theme/units.ts, which holds the words. Pick something the theme's
+   * look is made of, or add a unit there.
+   */
+  unit: 'tiles',
+  /**
    * True for dark themes. Sets the page's CSS `color-scheme`, so native form
    * controls, scrollbars and the text cursor match the theme.
    */

@@ -16,7 +16,7 @@ export interface Profile {
   /** when the profile started counting */
   since: number;
   zonesSolved: number;
-  /** cells of every solved zone (size²), in m² */
+  /** cells of every solved zone (size²), in cells */
   area: number;
   /** sum of the solve timers of all solved zones */
   totalSolveMs: number;

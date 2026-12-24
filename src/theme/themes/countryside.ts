@@ -10,6 +10,7 @@ import type { Theme } from '../types';
 export const countryside: Theme = {
   id: 'countryside',
   name: 'Countryside',
+  unit: 'm2',
   dark: false,
   scene: 'countryside',
   fonts: {
