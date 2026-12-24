@@ -71,7 +71,7 @@ test.describe('Indonesian fits a narrow phone', () => {
       await boot(page);
       const fits = (where: string) => expect.poll(() => spilling(page), where).toEqual([]);
       await page.locator('#btn-profile').click();
-      await page.locator(`#theme-picker .theme-card[data-theme-id="${theme}"]`).click();
+      await page.locator(`.theme-card[data-theme-id="${theme}"]`).click();
       await page.evaluate(() => document.fonts.ready);
       await fits('profile');
       await page.locator('#btn-profile-back').click();
