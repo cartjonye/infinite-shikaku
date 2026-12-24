@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boot, currentLevel, failOnPageErrors, hook, newClassic, passFirstTimeGuides, solveZone, storage } from './game';
+import { boot, currentLevel, failOnPageErrors, game, hook, newClassic, passFirstTimeGuides, solveZone, storage } from './game';
 
 failOnPageErrors();
 
@@ -98,7 +98,7 @@ test('the brand follows the theme: logo, tab icon and the next loading screen', 
   await boot(page);
 });
 
-for (const id of ['countryside', 'toybox', 'night-windows']) {
+for (const [id, size] of [['countryside', '36 m²'], ['toybox', '36 cubes'], ['night-windows', '36 rooms']]) {
   test(`${id}: pictures on every screen, the solved board celebrates, and a tap moves on`, async ({ page }) => {
     await boot(page);
     await openProfile(page);
@@ -111,7 +111,7 @@ for (const id of ['countryside', 'toybox', 'night-windows']) {
     await passFirstTimeGuides(page);
     await solveZone(page, await currentLevel(page));
     await expect(page.locator('#solve-card')).toHaveClass(/show/);
-    await expect(page.locator('#solve-card')).toContainText('36 m²');
+    await expect(page.locator('#solve-card')).toContainText(`${size} cleared`);
     expect(await hook(page, 'current')).toBe('L1');
     await page.mouse.click(20, 400); // skip the rest of the celebration
     await expect.poll(() => hook(page, 'current')).toBe('L2');
@@ -129,6 +129,15 @@ for (const id of ['countryside', 'toybox', 'night-windows']) {
   });
 }
 
+test('the profile area switches unit as soon as a theme is picked', async ({ page }) => {
+  await boot(page);
+  await openProfile(page);
+  await expect(page.locator('#profile-grid')).toContainText('0 m²');
+  await pick(page, 'night-windows').click();
+  await expect(page.locator('#profile-grid')).toContainText('0 rooms');
+  await expect(pick(page, 'night-windows')).toBeFocused();
+});
+
 test('plain themes keep the quick pace and show no pictures', async ({ page }) => {
   await boot(page);
   await openProfile(page);
@@ -145,10 +154,29 @@ test('plain themes keep the quick pace and show no pictures', async ({ page }) =
 /** Every fitted text on screen fits its box (src/fit.ts); returns the ones that do not. */
 const overflowing = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.hm-word, .hm-style, .menu-title, .style-title, .style-name, .mode-tile-name, .tc-name')]
+    [...document.querySelectorAll<HTMLElement>('.hm-word, .hm-style, .menu-title, .style-title, .style-name, .mode-tile-name, .tc-name, .results-score')]
       .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 0.5)
       .map((e) => `${e.className}: ${e.textContent} (${e.scrollWidth} > ${e.clientWidth})`),
   );
+
+test('a five-figure Time Attack score fits a narrow phone in Tetromino', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await boot(page);
+  await openProfile(page);
+  await pick(page, 'tetromino').click();
+  await page.locator('#btn-profile-back').click();
+  await page.locator('.style-btn[data-style="timeattack"]').click();
+  await page.locator('#btn-run-start').click();
+  await page.locator('#btn-coach-ok').click();
+  await expect.poll(() => hook(page, 'countdown')).toBe(true);
+  await game(page, (g) => g.skipCountdown());
+  await game(page, (g) => {
+    g.run.area = 12345;
+    g.fastForward(10 * 60_000);
+  });
+  await expect(page.locator('#results-score')).toHaveText('12,345 blocks');
+  await expect.poll(() => overflowing(page)).toEqual([]);
+});
 
 test.describe('text fits in the widest theme font (Tetromino)', () => {
   for (const width of [412, 320]) {

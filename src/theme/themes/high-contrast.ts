@@ -14,6 +14,7 @@ import type { Theme } from '../types';
 export const highContrast: Theme = {
   id: 'high-contrast',
   name: 'High contrast',
+  unit: 'squares',
   dark: true,
   fonts: {
     ui: `"Atkinson Hyperlegible", ${SYSTEM_STACK}`,

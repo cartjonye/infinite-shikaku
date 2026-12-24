@@ -46,7 +46,7 @@ Once there is a saved Infinity game, the main menu opens with **Continue**, whic
 
 - **Infinity**: tap a card for its sheet with **Continue** or **New** (Classic asks for a difficulty, Focused for a size). One save per mode.
 - **Time Attack**: clear as much area as possible in 2, 5 or 10 minutes, in a fresh game of the chosen mode. Not saved; personal bests are kept per mode, option and length.
-- **Area** (m², 1 cell = 1 m) counts every solved zone plus every cell covered by a rectangle on an unsolved one, right or wrong, so a zone left almost solved when the clock runs out still earns most of its area. Survival time bonuses still need a whole solve.
+- **Area** (in cells, shown in the theme's own unit: m², rooms, tiles; see Themes) counts every solved zone plus every cell covered by a rectangle on an unsolved one, right or wrong, so a zone left almost solved when the clock runs out still earns most of its area. Survival time bonuses still need a whole solve.
 - **Survival**: every solved zone adds time, read from the fixed matrix `SURVIVAL_BONUS_S` in `src/runs.ts` (grid size × run step; a step is three zones, and the last column applies from zone 73), times 0.75 to 1.5 depending on how challenging the puzzle was for its size (`challengeFactor`). 6×6 goes from 30 s to 6 s, 24×24 from 240 s to 120 s. A run starts with 3× the first grid's first bonus (`SURVIVAL_START_S`): 90 s on a 6×6 start, up to 12:00 on Focused 24×24. A run in progress is saved per mode and option. Surrender ends the run with the time survived counted.
 
 In Time Attack and Survival the game moves on four times faster after a solve than in Infinity: a solved level pauses 150 ms instead of 600 ms (2,200 ms in an illustrated theme), slides to the next in 188 ms instead of 750 ms, and Continue glides to the next zone in 163 ms instead of 650 ms (`src/pacing.ts`).
@@ -90,23 +90,25 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 Nine themes ship, picked under **Theme** on the Profile screen:
 
-| Theme | Look | Fonts (interface / titles / board numbers) | Pieces |
-|---|---|---|---|
-| **Countryside** (default) | Illustrated: farm fields, a train, animals on solved boards | Nunito / Bricolage Grotesque / Nunito | fields |
-| **Toybox** | Illustrated: glossy toy blocks with faces | Rubik / Lilita One / Rubik | blocks |
-| **Night windows** | Illustrated: a city at night, windows lighting up | Outfit / Unbounded / Outfit | windows |
-| **Classic** | Dark slate, gold accent, pastel pieces | Nunito / Fredoka / Nunito | flat, rounded |
-| **Paper** | Light, warm off-white, burnt-orange accent | Nunito / Fredoka / Nunito | flat, rounded |
-| **Neon** | Near-black, cyan accent, saturated pieces | Lexend / Orbitron / Lexend | glowing |
-| **Washi** | Indigo and cream, traditional Japanese colours | M PLUS Rounded 1c / Dela Gothic One / M PLUS Rounded 1c | flat, softer corners |
-| **Tetromino** | Retro block arcade, bright primaries | Lexend / Silkscreen / Silkscreen | bevelled, square |
-| **High contrast** | Black and white, yellow accent, colour-blind-safe pieces, 7:1 text | Atkinson Hyperlegible | outlined |
+| Theme | Look | Fonts (interface / titles / board numbers) | Pieces | Size unit |
+|---|---|---|---|---|
+| **Countryside** (default) | Illustrated: farm fields, a train, animals on solved boards | Nunito / Bricolage Grotesque / Nunito | fields | m² |
+| **Toybox** | Illustrated: glossy toy blocks with faces | Rubik / Lilita One / Rubik | blocks | cubes |
+| **Night windows** | Illustrated: a city at night, windows lighting up | Outfit / Unbounded / Outfit | windows | rooms |
+| **Classic** | Dark slate, gold accent, pastel pieces | Nunito / Fredoka / Nunito | flat, rounded | tiles |
+| **Paper** | Light, warm off-white, burnt-orange accent | Nunito / Fredoka / Nunito | flat, rounded | squares |
+| **Neon** | Near-black, cyan accent, saturated pieces | Lexend / Orbitron / Lexend | glowing | pixels |
+| **Washi** | Indigo and cream, traditional Japanese colours | M PLUS Rounded 1c / Dela Gothic One / M PLUS Rounded 1c | flat, softer corners | mats (tatami) |
+| **Tetromino** | Retro block arcade, bright primaries | Lexend / Silkscreen / Silkscreen | bevelled, square | blocks |
+| **High contrast** | Black and white, yellow accent, colour-blind-safe pieces, 7:1 text | Atkinson Hyperlegible | outlined | squares |
 
-One `Theme` object drives everything: the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name. The brand follows too: the logo and the loading mark take the theme's art colours, corner radius and piece style (square blocks in Tetromino, a glow in Neon), the browser-tab icon is redrawn in the theme, and the next launch's loading screen already shows it. The installed Android app icon is a fixed image.
+One `Theme` object drives everything: the size unit, the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name. The brand follows too: the logo and the loading mark take the theme's art colours, corner radius and piece style (square blocks in Tetromino, a glow in Neon), the browser-tab icon is redrawn in the theme, and the next launch's loading screen already shows it. The installed Android app icon is a fixed image.
 
 **Scenes.** The three illustrated themes set `scene`, which names a module in `src/scenes/`. A scene is original SVG written in code: the picture behind the menu and the Singles board, the banner on the pause sheets, the results picture (the zones the run solved), a texture for each piece colour and the small figures that appear when a board is solved. The board turns these into bitmaps once per size (`src/scenes/raster.ts`). In Infinity a solved Singles level celebrates for 2.2 seconds before the next one slides in, and a tap moves on at once; runs keep their quick pace. Animations stop when the device asks for reduced motion. Plain themes have no `scene` and draw none of this.
 
 Theme fonts differ a lot in width, so text never relies on a font's size to fit: single-line titles, mode names and the HUD wordmark shrink to fit their space (`src/fit.ts`; the wordmark may take two lines), clue numbers on the board are sized to stay within their cell, and below 340 px wide the HUD moves the timer to a second row.
+
+**Size units.** Each theme names what one cell is called (`unit`), and `areaText` writes every size with it. The words, singular and plural, are in one table: `src/theme/units.ts`.
 
 To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
 

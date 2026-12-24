@@ -6,6 +6,7 @@
 import { SCENES } from '../scenes';
 import { parseColour } from './colour';
 import type { BoardColours, Theme, UiColours } from './types';
+import { UNITS } from './units';
 
 const UI_KEYS: (keyof UiColours)[] = [
   'bg', 'panel', 'panelSolid', 'line', 'text', 'textSoft', 'textMute', 'dim', 'accent', 'onAccent',
@@ -29,6 +30,7 @@ export function themeProblems(t: Theme): string[] {
   if (!t || typeof t !== 'object') return [`${where}: not an object`];
   if (typeof t.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(t.id)) out.push(`${where}: id must be lowercase letters, digits and dashes`);
   if (typeof t.name !== 'string' || !t.name.trim()) out.push(`${where}: name is missing`);
+  if (!Object.keys(UNITS).includes(t.unit)) out.push(`${where}: unit must be one of ${Object.keys(UNITS).join(', ')}`);
   if (typeof t.dark !== 'boolean') out.push(`${where}: dark must be true or false`);
   const colour = (path: string, v: unknown, opaque = false) => {
     const p = typeof v === 'string' ? parseColour(v) : null;

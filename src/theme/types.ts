@@ -8,6 +8,7 @@
  */
 
 import type { SceneId } from '../scenes/types';
+import type { UnitId } from './units';
 
 /** A CSS colour: `#rgb`, `#rrggbb`, `rgb(...)`/`rgba(...)`. Validated by registerTheme. */
 export type Colour = string;
@@ -132,6 +133,8 @@ export interface Theme {
   id: string;
   /** Name shown in the picker. */
   name: string;
+  /** What one board cell is called when sizes are shown: an id from ./units.ts. */
+  unit: UnitId;
   /** True for dark themes (sets CSS color-scheme, so form controls and scrollbars match). */
   dark: boolean;
   /** Optional: the illustrated scene behind and on the board (src/scenes). */
