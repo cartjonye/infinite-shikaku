@@ -44,7 +44,7 @@ Run logic lives in `src/runs.ts`.
 
 ## Saves
 
-Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
+Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, `sound`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
 
 **Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(schema)(mode)(option)_(seed)`, e.g. `a1CLHA_1K9ZQ3`: schema, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. Codes are read case-insensitively, and older codes with a numeric schema (such as `6CLHA_…`) still parse.
 
@@ -98,6 +98,14 @@ One `Theme` object drives everything: the fonts, the menus and dialogs (CSS cust
 Theme fonts differ a lot in width, so text never relies on a font's size to fit: single-line titles, mode names and the HUD wordmark shrink to fit their space (`src/fit.ts`; the wordmark may take two lines), clue numbers on the board are sized to stay within their cell, and below 340 px wide the HUD moves the timer to a second row.
 
 To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
+
+## Sound
+
+Music and effects can be switched on and off separately under Profile and on every pause sheet; both start on. The choice is saved in the `sound` key and kept by Reset progress and Delete statistics. Browsers allow sound only after the first tap or key, so nothing plays or downloads before that. All sound stops while the game is out of sight.
+
+- `src/audio/sounds.ts` lists every effect and tune, its volume and which theme plays which music. **To swap a sound, replace its file in `src/audio/files/`.** For a music file that already loops cleanly, also remove its `loop` entry.
+- `src/audio/index.ts` is the player (Web Audio). Only the current theme's music is loaded, about 650 KB.
+- `scripts/make-sounds.py` synthesises all the current files, so they carry no third-party licence. Everything is in G major or E minor, so the effects fit the music. The note of a correct rectangle climbs as the zone fills up.
 
 ## Testing
 

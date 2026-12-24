@@ -79,6 +79,7 @@ import { ZoneCache } from './zones';
 import { pacing } from './pacing';
 import { SCENES } from './scenes';
 import { scheduleFit } from './fit';
+import { audioState, placeSemitones, playEffect, setMusicTheme, setSound, setupAudio, soundSettings } from './audio';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
 const MODE_ROWS: { family: 'singles' | 'world'; label: string; modes: ModeId[] }[] = [
@@ -117,7 +118,8 @@ let world = new World(layout, save);
 let dirty = true;
 let zones = new ZoneCache(save.seed, layout, () => (dirty = true));
 // a new theme repaints the board and redraws the art (corner radius comes from the theme)
-onThemeChange(() => {
+onThemeChange((t) => {
+  setMusicTheme(t.id);
   dirty = true;
   refreshArt();
   scheduleFit();
@@ -341,6 +343,8 @@ canvas.addEventListener('pointermove', (e) => {
       h: Math.abs(r - mode.r0) + 1,
       w: Math.abs(c - mode.c0) + 1,
     };
+    const was = preview?.rect;
+    if (was && (was.w !== rect.w || was.h !== rect.h)) playEffect('drag');
     preview = { zone: z, rect };
     dirty = true;
   }
@@ -378,12 +382,14 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
           if (gone) {
             clearUndo();
             acted = true;
+            playEffect('remove');
             toast('Rectangle removed', {
               action: {
                 label: 'Undo',
                 run: () => {
                   if (world.status(z) !== 'open') return;
                   world.place(k, gone);
+                  placeSound(z);
                   afterMove(z);
                 },
               },
@@ -391,6 +397,7 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
           } else if (clue.v === 1) {
             clearUndo();
             world.place(k, { r: clue.r, c: clue.c, w: 1, h: 1 });
+            placeSound(z);
             acted = true;
           }
         }
@@ -400,6 +407,7 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
       if (kind === 'ok') {
         clearUndo();
         world.place(k, rect);
+        placeSound(z);
         const f = world.failed;
         if (f && f.zone === z && rectsOverlap(f.rect, rect)) world.failed = null;
         acted = true;
@@ -407,6 +415,7 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
         clearUndo();
         // flash the wrong attempt red for a moment, without touching any placed rectangle
         world.failed = { zone: z, rect: { ...rect }, at: performance.now() };
+        playEffect('wrong');
         acted = true;
       }
       // a drag that touches no number does nothing at all
@@ -421,6 +430,12 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
   preview = null;
   mode = { kind: 'none' };
   dirty = true;
+}
+
+/** A correct rectangle: the note climbs as the zone fills up. */
+function placeSound(z: Zone) {
+  const covered = world.rects(z.key).reduce((n, q) => n + q.w * q.h, 0);
+  playEffect('place', { semitones: placeSemitones(covered / (z.size * z.size)) });
 }
 
 /** Bookkeeping after any change to a zone's rectangles. */
@@ -481,6 +496,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- solving ----------
+/** Just after the note of the last rectangle, so both are heard. */
+const solveSound = (bigger: boolean) => playEffect(bigger ? 'expand' : 'solve', { delay: 0.12 });
 function onSolved(z: Zone) {
   const k = z.key;
   const p = zones.get(z)!;
@@ -499,6 +516,7 @@ function onSolved(z: Zone) {
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
   const bigger = layout.expansionBanner ? newlyOpen.find((o) => !save.seenSizes.includes(o.size)) : undefined;
+  solveSound(!!bigger);
   if (bigger) {
     save.seenSizes.push(bigger.size);
     revealExpansion(bigger);
@@ -1209,6 +1227,7 @@ function startCountdown(sub: string) {
       return;
     }
     num.textContent = n > 0 ? String(n) : 'Go!';
+    playEffect(n > 0 ? 'count' : 'go');
     scheduleFit();
     num.classList.remove('tick');
     void num.offsetWidth;
@@ -1278,6 +1297,7 @@ function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   nextSingle(newlyOpen);
   floatText(z, run.style === 'survival' ? `+${Math.round(bonus / 1000)}s` : `+${area(z.size * z.size)}`);
   const bigger = layout.expansionBanner ? newlyOpen.find((o) => !save.seenSizes.includes(o.size)) : undefined;
+  solveSound(!!bigger);
   if (bigger) {
     save.seenSizes.push(bigger.size);
     showBanner('The world expands', `Bigger ${bigger.size}×${bigger.size} Shikaku from here on`);
@@ -1381,6 +1401,7 @@ function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof g
   art.hidden = !s || !cleared.length;
   art.innerHTML = s && cleared.length ? s.results(cleared) : '';
   resultsModal.hidden = false;
+  playEffect(isBest ? 'best' : 'end');
   scheduleFit();
 }
 
@@ -1890,6 +1911,48 @@ $('#btn-reset-progress').addEventListener('click', async () => {
   menuStatus('Progress reset');
 });
 
+// ---------- sound: the switches on the Profile screen and both pause sheets, and button clicks ----------
+function renderSoundSwitches() {
+  const on = soundSettings();
+  const note = '<path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" />';
+  const speaker = '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />';
+  const items = [
+    ['music', 'Music', note],
+    ['effects', 'Effects', speaker],
+  ] as const;
+  const html = items
+    .map(
+      ([id, label, icon]) =>
+        `<button class="sound-btn" role="switch" aria-checked="${on[id]}" data-sound="${id}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">${icon}${on[id] ? '' : '<path d="M4 4l16 16" />'}</svg><span>${label}</span></button>`,
+    )
+    .join('');
+  document.querySelectorAll<HTMLElement>('.sound-switches').forEach((el) => {
+    el.setAttribute('aria-label', 'Sound');
+    el.innerHTML = html;
+  });
+}
+document.querySelectorAll<HTMLElement>('.sound-switches').forEach((el) =>
+  el.addEventListener('click', (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('.sound-btn')?.dataset.sound as 'music' | 'effects' | undefined;
+    if (!id) return;
+    setSound({ [id]: !soundSettings()[id] });
+    renderSoundSwitches();
+    el.querySelector<HTMLElement>(`[data-sound="${id}"]`)?.focus();
+  }),
+);
+// Undo has its own sound
+document.addEventListener(
+  'click',
+  (e) => {
+    const b = (e.target as Element).closest?.('button');
+    if (b && !b.classList.contains('toast-action')) playEffect('click');
+  },
+  true,
+);
+renderSoundSwitches();
+setMusicTheme(currentTheme().id);
+setupAudio();
+
 // ---------- phone apps: back button and backgrounding ----------
 /** Android back: close what is on top, pause a game, step back in the menu; false = leave the app. */
 function handleBack(): boolean {
@@ -1929,7 +1992,11 @@ function frame(now: number) {
   lastTick = now;
   if (inGame && run) {
     if (runPhase === 'live' && !countdownActive && !document.hidden && !anyModalOpen()) {
+      const secondsLeft = Math.ceil(run.clockMs / 1000);
       run.clockMs -= dt;
+      // a tick for each of the last ten seconds
+      const left = Math.ceil(run.clockMs / 1000);
+      if (left !== secondsLeft && left > 0 && left <= 10) playEffect('low');
       run.elapsedMs += dt;
       addPlayTime(dt);
       const z = zoneClock();
@@ -2048,6 +2115,9 @@ const zoneOf = (key: string) => zoneByKey(layout, key) ?? layout.origin;
   neighbours: (key: string) => edgeNeighbours(layout, zoneOf(key)),
   flyTo: (key: string) => flyTo(zoneOf(key)),
   idle: () => !camAnim,
+  get audio() {
+    return audioState();
+  },
   get run() {
     return run;
   },

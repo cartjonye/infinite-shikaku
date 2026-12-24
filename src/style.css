@@ -1050,3 +1050,23 @@ body:has(.solve-card.show) :is(.zoom-stack, .tool-btn.easier) { visibility: hidd
   .sc-sway, .sc-spin, .sc-ride, .sc-drift, .sc-glow, .sc-hop { animation: none; }
   [data-scene] .solve-card { transition: none; }
 }
+
+/* ---------- sound switches (Profile and the pause sheets) ---------- */
+.sound-switches { display: flex; gap: 8px; margin-top: 14px; }
+.sound-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--dim);
+  font-weight: 800;
+  font-size: 14.5px;
+}
+.sound-btn svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sound-btn[aria-checked='true'] { border-color: var(--accent); color: var(--text); background: rgb(var(--accent-rgb) / 0.12); }
