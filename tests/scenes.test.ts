@@ -1,3 +1,4 @@
+import en from '../src/i18n/languages/en.json';
 import { describe, expect, it } from 'vitest';
 import { SCENES } from '../src/scenes';
 import { packZones } from '../src/scenes/svg';
@@ -32,7 +33,7 @@ describe('scenes', () => {
         }
         expect(s.tiles).toHaveLength(PIECE_COUNT);
         for (const body of [...s.tiles, ...Object.values(s.sprites).map((x) => x.body)]) expect(clean(body)).toBe(true);
-        expect(s.solved).not.toBe('');
+        expect(`done.${s.id}` in en.texts).toBe(true);
       });
 
       it('puts only known sprites on a piece, inside it, and the same ones every time', () => {

@@ -44,7 +44,7 @@ Run logic lives in `src/runs.ts`.
 
 ## Saves
 
-Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
+Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, `language`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
 
 **Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(schema)(mode)(option)_(seed)`, e.g. `a1CLHA_1K9ZQ3`: schema, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. Codes are read case-insensitively, and older codes with a numeric schema (such as `6CLHA_…`) still parse.
 
@@ -97,9 +97,25 @@ One `Theme` object drives everything: the size unit, the fonts, the menus and di
 
 Theme fonts differ a lot in width, so text never relies on a font's size to fit: single-line titles, mode names and the HUD wordmark shrink to fit their space (`src/fit.ts`; the wordmark may take two lines), clue numbers on the board are sized to stay within their cell, and below 340 px wide the HUD moves the timer to a second row.
 
-**Size units.** Each theme names what one cell is called (`unit`), and `areaText` writes every size with it. The words, singular and plural, are in one table: `src/theme/units.ts`.
+**Size units.** Each theme names what one cell is called (`unit`), and `areaText` writes every size with it. The unit ids are listed in `src/theme/units.ts`; their words, singular and plural, are in the language files.
 
 To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
+
+## Languages
+
+The game ships in English and Indonesian. It starts in the first of the device's languages that it has, or English; **Language** on the Profile screen overrides that, and its first option follows the device again. Numbers and dates are written the language's way.
+
+Each language is one text file in `src/i18n/languages/`, named by its language code: `en.json`, `id.json`. Editing a file changes the words in the game's next build.
+
+To add a language, copy `en.json` to a new file such as `ms.json` (or `pt-br.json` for one region) and translate it. It appears in the picker by itself; no code changes. In the file:
+
+- `name` is the language's own name for itself, and `locale` (such as `ms-MY`) sets how numbers, dates and plurals work.
+- Under `texts`, translate only the right-hand side. Keep words in braces, such as `{n}` or `{size}`, exactly as they are: the game fills them in.
+- A text that depends on a count may be one text, or one per plural form of the language: `{ "one": "{n} zone", "other": "{n} zones" }`. `other` is always needed.
+- Run `npm test`: it names every text that is missing, unknown or lacks a `{value}`. A missing text shows in English in the game.
+- The bundled theme fonts hold Western European letters only (`src/theme/fonts.ts`). Other letters fall back to the device's own font, so add font files for a language that needs them. Right-to-left layouts are not supported yet.
+
+In code, `t('key', { n: 3 })` from `src/i18n` looks up a text. Fixed texts in `index.html` name theirs with `data-i18n`, `data-i18n-label` or `data-i18n-title`. A new text goes into every language file.
 
 ## Testing
 
@@ -113,7 +129,7 @@ To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](s
 - `tests/golden.test.ts` pins the random number generator, the layouts and generated puzzles. Solved zones are regenerated from the seed, so if one of these fails, the change rewrites existing worlds. Undo it, or make it on purpose: bump `SCHEMA` in `src/storage.ts` and refresh the values with `GOLDEN_PRINT=1 npx vitest run tests/golden.test.ts`.
 - The solver is cross-checked against an independent brute-force tiler, both on generated puzzles and on random small grids with zero, one or several solutions.
 - Timing checks in `tests/scale.test.ts` are ceilings about 10x the measured values, so a slow CI runner does not fail them.
-- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run, Survival (time bonuses, resuming a run after a reload, Surrender), Journey and Mosaic (unlocking zones, Continue, progress after a reload) and Seeded play. Locally they use the installed Chromium; the workflows install it first.
+- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run, Survival (time bonuses, resuming a run after a reload, Surrender), Journey and Mosaic (unlocking zones, Continue, progress after a reload) Seeded play, and the languages (device default, the picker, and Indonesian fitting a 320 px screen). Locally they use the installed Chromium; the workflows install it first.
 - Every pull request runs the coverage gate, the build and the browser tests (`checks.yml`), without deploying.
 - The deploy workflow (`pages.yml`) runs the coverage gate and the browser tests before publishing; the Android workflow runs the unit tests.
 

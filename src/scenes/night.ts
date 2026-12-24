@@ -96,6 +96,5 @@ export const night: Scene = {
   },
   signs: false,
   frame: ['#43285F', '#2C1840'],
-  solved: 'Everyone’s home',
   confetti: ['#FFF0C2', '#FFD27A', '#FFFFFF'],
 };
