@@ -44,8 +44,6 @@ export interface Scene {
   signs: boolean;
   /** The frame around the board in Singles: its colour and its lower edge. */
   frame: [string, string];
-  /** Headline of the solve card. */
-  solved: string;
   /** Colours of the falling petals or confetti. */
   confetti: string[];
 }

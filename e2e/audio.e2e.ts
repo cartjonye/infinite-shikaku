@@ -63,6 +63,10 @@ test('music and effects switch off separately, in a game too, and stay off after
   expect((await audio(page)).context).toBeNull();
   expect(files).toEqual([]);
 
+  // the switches follow the language
+  await page.locator('#language-picker').selectOption('id');
+  await expect(page.locator('#menu-profile [data-sound="music"]')).toHaveText('Musik');
+
   // back on without another reload
   await page.locator('#menu-profile [data-sound="music"]').click();
   await page.locator('#btn-profile-back').click();

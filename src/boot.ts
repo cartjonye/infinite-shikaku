@@ -6,8 +6,10 @@
 import './style.css';
 import { brandArt } from './art';
 import { initKv } from './kv';
+import { applyLanguage } from './i18n';
 import { applyTheme, bootThemeId, loadThemeFonts, loadThemeId } from './theme';
 
+applyLanguage();
 // the loading mark in the last theme used (its colours were already set by index.html)
 const remembered = bootThemeId();
 if (remembered) applyTheme(remembered);
@@ -22,7 +24,8 @@ initKv()
     /* storage unavailable: the game still runs, it just cannot save */
   })
   .then(() => {
-    // the saved theme is known only once storage is loaded (native storage is async)
+    // the saved language and theme are known only once storage is loaded (native storage is async)
+    applyLanguage();
     const theme = applyTheme(loadThemeId());
     // so the board never paints its numbers in a fallback font first
     return briefly(loadThemeFonts(theme));

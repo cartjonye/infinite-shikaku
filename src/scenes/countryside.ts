@@ -182,6 +182,5 @@ export const countryside: Scene = {
   locked: 'pine',
   signs: true,
   frame: ['#7FB850', '#5C8A3C'],
-  solved: 'Fully grown!',
   confetti: ['#F7A8B8', '#FFFFFF', '#FFD65C', '#C9B4F2'],
 };

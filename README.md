@@ -35,7 +35,7 @@ Once there is a saved Infinity game, the main menu opens with **Continue**, whic
 
 - **Infinity**: tap a card for its sheet with **Continue** or **New** (Classic asks for a difficulty, Focused for a size). One save per mode.
 - **Time Attack**: clear as much area as possible in 2, 5 or 10 minutes, in a fresh game of the chosen mode. Not saved; personal bests are kept per mode, option and length.
-- **Area** (m², 1 cell = 1 m) counts every solved zone plus every cell covered by a rectangle on an unsolved one, right or wrong, so a zone left almost solved when the clock runs out still earns most of its area. Survival time bonuses still need a whole solve.
+- **Area** (in cells, shown in the theme's own unit: m², rooms, tiles; see Themes) counts every solved zone plus every cell covered by a rectangle on an unsolved one, right or wrong, so a zone left almost solved when the clock runs out still earns most of its area. Survival time bonuses still need a whole solve.
 - **Survival**: every solved zone adds time, read from the fixed matrix `SURVIVAL_BONUS_S` in `src/runs.ts` (grid size × run step; a step is three zones, and the last column applies from zone 73). 6×6 goes from 30 s to 6 s, 24×24 from 240 s to 120 s. A run starts with 3× the first grid's first bonus (`SURVIVAL_START_S`): 90 s on a 6×6 start, up to 12:00 on Focused 24×24. A run in progress is saved per mode and option. Surrender ends the run with the time survived counted.
 
 In Time Attack and Survival the game moves on four times faster after a solve than in Infinity: a solved level pauses 150 ms instead of 600 ms (2,200 ms in an illustrated theme), slides to the next in 188 ms instead of 750 ms, and Continue glides to the next zone in 163 ms instead of 650 ms (`src/pacing.ts`).
@@ -44,7 +44,7 @@ Run logic lives in `src/runs.ts`.
 
 ## Saves
 
-Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, `sound`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
+Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, `language`, `sound`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
 
 **Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(schema)(mode)(option)_(seed)`, e.g. `a1CLHA_1K9ZQ3`: schema, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. Codes are read case-insensitively, and older codes with a numeric schema (such as `6CLHA_…`) still parse.
 
@@ -79,23 +79,25 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 
 Nine themes ship, picked under **Theme** on the Profile screen:
 
-| Theme | Look | Fonts (interface / titles / board numbers) | Pieces |
-|---|---|---|---|
-| **Countryside** (default) | Illustrated: farm fields, a train, animals on solved boards | Nunito / Bricolage Grotesque / Nunito | fields |
-| **Toybox** | Illustrated: glossy toy blocks with faces | Rubik / Lilita One / Rubik | blocks |
-| **Night windows** | Illustrated: a city at night, windows lighting up | Outfit / Unbounded / Outfit | windows |
-| **Classic** | Dark slate, gold accent, pastel pieces | Nunito / Fredoka / Nunito | flat, rounded |
-| **Paper** | Light, warm off-white, burnt-orange accent | Nunito / Fredoka / Nunito | flat, rounded |
-| **Neon** | Near-black, cyan accent, saturated pieces | Lexend / Orbitron / Lexend | glowing |
-| **Washi** | Indigo and cream, traditional Japanese colours | M PLUS Rounded 1c / Dela Gothic One / M PLUS Rounded 1c | flat, softer corners |
-| **Tetromino** | Retro block arcade, bright primaries | Lexend / Silkscreen / Silkscreen | bevelled, square |
-| **High contrast** | Black and white, yellow accent, colour-blind-safe pieces, 7:1 text | Atkinson Hyperlegible | outlined |
+| Theme | Look | Fonts (interface / titles / board numbers) | Pieces | Size unit |
+|---|---|---|---|---|
+| **Countryside** (default) | Illustrated: farm fields, a train, animals on solved boards | Nunito / Bricolage Grotesque / Nunito | fields | m² |
+| **Toybox** | Illustrated: glossy toy blocks with faces | Rubik / Lilita One / Rubik | blocks | cubes |
+| **Night windows** | Illustrated: a city at night, windows lighting up | Outfit / Unbounded / Outfit | windows | rooms |
+| **Classic** | Dark slate, gold accent, pastel pieces | Nunito / Fredoka / Nunito | flat, rounded | tiles |
+| **Paper** | Light, warm off-white, burnt-orange accent | Nunito / Fredoka / Nunito | flat, rounded | squares |
+| **Neon** | Near-black, cyan accent, saturated pieces | Lexend / Orbitron / Lexend | glowing | pixels |
+| **Washi** | Indigo and cream, traditional Japanese colours | M PLUS Rounded 1c / Dela Gothic One / M PLUS Rounded 1c | flat, softer corners | mats (tatami) |
+| **Tetromino** | Retro block arcade, bright primaries | Lexend / Silkscreen / Silkscreen | bevelled, square | blocks |
+| **High contrast** | Black and white, yellow accent, colour-blind-safe pieces, 7:1 text | Atkinson Hyperlegible | outlined | squares |
 
-One `Theme` object drives everything: the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name. The brand follows too: the logo and the loading mark take the theme's art colours, corner radius and piece style (square blocks in Tetromino, a glow in Neon), the browser-tab icon is redrawn in the theme, and the next launch's loading screen already shows it. The installed Android app icon is a fixed image.
+One `Theme` object drives everything: the size unit, the fonts, the menus and dialogs (CSS custom properties written by `applyTheme`), the board (read by `src/render.ts`) and the mode-card art. No other file holds a colour or a font name. The brand follows too: the logo and the loading mark take the theme's art colours, corner radius and piece style (square blocks in Tetromino, a glow in Neon), the browser-tab icon is redrawn in the theme, and the next launch's loading screen already shows it. The installed Android app icon is a fixed image.
 
 **Scenes.** The three illustrated themes set `scene`, which names a module in `src/scenes/`. A scene is original SVG written in code: the picture behind the menu and the Singles board, the banner on the pause sheets, the results picture (the zones the run solved), a texture for each piece colour and the small figures that appear when a board is solved. The board turns these into bitmaps once per size (`src/scenes/raster.ts`). In Infinity a solved Singles level celebrates for 2.2 seconds before the next one slides in, and a tap moves on at once; runs keep their quick pace. Animations stop when the device asks for reduced motion. Plain themes have no `scene` and draw none of this.
 
 Theme fonts differ a lot in width, so text never relies on a font's size to fit: single-line titles, mode names and the HUD wordmark shrink to fit their space (`src/fit.ts`; the wordmark may take two lines), clue numbers on the board are sized to stay within their cell, and below 340 px wide the HUD moves the timer to a second row.
+
+**Size units.** Each theme names what one cell is called (`unit`), and `areaText` writes every size with it. The unit ids are listed in `src/theme/units.ts`; their words, singular and plural, are in the language files.
 
 To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
 
@@ -106,6 +108,22 @@ Music and effects can be switched on and off separately under Profile and on eve
 - `src/audio/sounds.ts` lists every effect and tune, its volume and which theme plays which music. **To swap a sound, replace its file in `src/audio/files/`.** For a music file that already loops cleanly, also remove its `loop` entry.
 - `src/audio/index.ts` is the player (Web Audio). Only the current theme's music is loaded, about 650 KB.
 - `scripts/make-sounds.py` synthesises all the current files, so they carry no third-party licence. Everything is in G major or E minor, so the effects fit the music. The note of a correct rectangle climbs as the zone fills up.
+
+## Languages
+
+The game ships in English and Indonesian. It starts in the first of the device's languages that it has, or English; **Language** on the Profile screen overrides that, and its first option follows the device again. Numbers and dates are written the language's way.
+
+Each language is one text file in `src/i18n/languages/`, named by its language code: `en.json`, `id.json`. Editing a file changes the words in the game's next build.
+
+To add a language, copy `en.json` to a new file such as `ms.json` (or `pt-br.json` for one region) and translate it. It appears in the picker by itself; no code changes. In the file:
+
+- `name` is the language's own name for itself, and `locale` (such as `ms-MY`) sets how numbers, dates and plurals work.
+- Under `texts`, translate only the right-hand side. Keep words in braces, such as `{n}` or `{size}`, exactly as they are: the game fills them in.
+- A text that depends on a count may be one text, or one per plural form of the language: `{ "one": "{n} zone", "other": "{n} zones" }`. `other` is always needed.
+- Run `npm test`: it names every text that is missing, unknown or lacks a `{value}`. A missing text shows in English in the game.
+- The bundled theme fonts hold Western European letters only (`src/theme/fonts.ts`). Other letters fall back to the device's own font, so add font files for a language that needs them. Right-to-left layouts are not supported yet.
+
+In code, `t('key', { n: 3 })` from `src/i18n` looks up a text. Fixed texts in `index.html` name theirs with `data-i18n`, `data-i18n-label` or `data-i18n-title`. A new text goes into every language file.
 
 ## Testing
 
@@ -119,7 +137,7 @@ Music and effects can be switched on and off separately under Profile and on eve
 - `tests/golden.test.ts` pins the random number generator, the layouts and generated puzzles. Solved zones are regenerated from the seed, so if one of these fails, the change rewrites existing worlds. Undo it, or make it on purpose: bump `SCHEMA` in `src/storage.ts` and refresh the values with `GOLDEN_PRINT=1 npx vitest run tests/golden.test.ts`.
 - The solver is cross-checked against an independent brute-force tiler, both on generated puzzles and on random small grids with zero, one or several solutions.
 - Timing checks in `tests/scale.test.ts` are ceilings about 10x the measured values, so a slow CI runner does not fail them.
-- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run, Survival (time bonuses, resuming a run after a reload, Surrender), Journey and Mosaic (unlocking zones, Continue, progress after a reload) and Seeded play. Locally they use the installed Chromium; the workflows install it first.
+- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run, Survival (time bonuses, resuming a run after a reload, Surrender), Journey and Mosaic (unlocking zones, Continue, progress after a reload) Seeded play, and the languages (device default, the picker, and Indonesian fitting a 320 px screen). Locally they use the installed Chromium; the workflows install it first.
 - Every pull request runs the coverage gate, the build and the browser tests (`checks.yml`), without deploying.
 - The deploy workflow (`pages.yml`) runs the coverage gate and the browser tests before publishing; the Android workflow runs the unit tests.
 

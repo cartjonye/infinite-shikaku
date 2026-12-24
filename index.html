@@ -35,8 +35,8 @@
     </style>
   </head>
   <body>
-    <div id="boot" role="status" aria-label="Loading"><div class="boot-art"></div><div class="boot-text">Loading</div></div>
-    <canvas id="board" aria-label="Puzzle board"></canvas>
+    <div id="boot" role="status" aria-label="Loading" data-i18n-label="loading"><div class="boot-art"></div><div class="boot-text" data-i18n="loading">Loading</div></div>
+    <canvas id="board" aria-label="Puzzle board" data-i18n-label="boardLabel"></canvas>
 
     <header class="hud-top">
       <div id="hud-mode" class="hud-mode"></div>
@@ -46,29 +46,29 @@
         <div id="timer">00:00</div>
       </div>
       <div class="actions">
-        <div class="solved-pill" title="Zones solved"><span id="solved-count">0</span></div>
-        <button id="btn-help" class="icon-btn" aria-label="How to play">?</button>
-        <button id="btn-pause" class="icon-btn" aria-label="Pause" title="Pause (Esc)">
+        <div class="solved-pill" title="Zones solved" data-i18n-title="zonesSolvedTitle"><span id="solved-count">0</span></div>
+        <button id="btn-help" class="icon-btn" aria-label="How to play" data-i18n-label="howToPlay">?</button>
+        <button id="btn-pause" class="icon-btn" aria-label="Pause" data-i18n-label="pause" title="Pause (Esc)" data-i18n-title="pauseKey">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>
         </button>
       </div>
     </header>
 
     <div class="hud-bottom">
-      <button id="continue" hidden>Continue <span aria-hidden="true">→</span></button>
+      <button id="continue" hidden><span data-i18n="continue">Continue</span> <span aria-hidden="true">→</span></button>
     </div>
-    <button id="btn-easier" class="tool-btn easier" hidden aria-label="Easier Shikaku" title="Take a breather on a smaller Shikaku (E)">
+    <button id="btn-easier" class="tool-btn easier" hidden aria-label="Easier Shikaku" data-i18n-label="easierLabel" title="Take a breather on a smaller Shikaku (E)" data-i18n-title="easierKey">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="15" y="15" width="6" height="6" rx="1.5" fill="currentColor"/><path d="M13 13l3.5 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <span>Easier</span>
+      <span data-i18n="easier">Easier</span>
     </button>
-    <div class="zoom-stack" role="group" aria-label="View">
-      <button id="btn-home" class="tool-btn" aria-label="Go home" title="Back to where you started (H)">
+    <div class="zoom-stack" role="group" aria-label="View" data-i18n-label="view">
+      <button id="btn-home" class="tool-btn" aria-label="Go home" data-i18n-label="home" title="Back to where you started (H)" data-i18n-title="homeKey">
         <svg class="home-icon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <svg class="home-arrow" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button id="btn-zoom-in" class="tool-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
-      <button id="btn-zoom-out" class="tool-btn" aria-label="Zoom out" title="Zoom out (−)">−</button>
-      <button id="btn-fit" class="tool-btn" aria-label="Fit zone" title="Fit zone (F)">
+      <button id="btn-zoom-in" class="tool-btn" aria-label="Zoom in" data-i18n-label="zoomIn" title="Zoom in (+)" data-i18n-title="zoomInKey">+</button>
+      <button id="btn-zoom-out" class="tool-btn" aria-label="Zoom out" data-i18n-label="zoomOut" title="Zoom out (−)" data-i18n-title="zoomOutKey">−</button>
+      <button id="btn-fit" class="tool-btn" aria-label="Fit zone" data-i18n-label="fitZone" title="Fit zone (F)" data-i18n-title="fitZoneKey">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
@@ -84,14 +84,14 @@
 
     <div id="help-modal" class="modal" hidden>
       <div class="sheet guide">
-        <h2>How to play</h2>
+        <h2 data-i18n="howToPlay">How to play</h2>
         <div id="guide-art" class="guide-art"></div>
-        <p>Drag across a number to make a rectangle with that many cells.</p>
-        <p>Every cell belongs to exactly one rectangle.</p>
+        <p data-i18n="guide1">Drag across a number to make a rectangle with that many cells.</p>
+        <p data-i18n="guide2">Every cell belongs to exactly one rectangle.</p>
         <p id="help-mode" class="muted"></p>
         <div class="stack">
-          <button class="primary" data-close>Let's go</button>
-          <button id="btn-show-controls" class="secondary">Controls</button>
+          <button class="primary" data-close data-i18n="letsGo">Let's go</button>
+          <button id="btn-show-controls" class="secondary" data-i18n="controls">Controls</button>
         </div>
       </div>
     </div>
@@ -99,7 +99,7 @@
     <div id="pause-modal" class="modal" hidden>
       <div class="sheet pinned">
         <div class="scene-banner" aria-hidden="true"></div>
-        <h2>Paused</h2>
+        <h2 data-i18n="paused">Paused</h2>
         <div id="pause-mode" class="pill-row sheet-pills"></div>
         <div class="sheet-scroll">
           <div id="stats-grid" class="stats-grid"></div>
@@ -108,13 +108,13 @@
         <div class="sheet-actions">
           <div class="sound-switches" role="group"></div>
           <div class="stack">
-            <button class="primary" data-close>Resume</button>
+            <button class="primary" data-close data-i18n="resume">Resume</button>
             <div class="row">
-              <button id="btn-pause-help" class="secondary">How to play</button>
-              <button id="btn-menu" class="secondary">Back to menu</button>
+              <button id="btn-pause-help" class="secondary" data-i18n="howToPlay">How to play</button>
+              <button id="btn-menu" class="secondary" data-i18n="backToMenu">Back to menu</button>
             </div>
           </div>
-          <button class="seed-btn" data-seed title="Copy this world's seed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+          <button class="seed-btn" data-seed title="Copy this world's seed" data-i18n-title="copySeed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
         </div>
       </div>
     </div>
@@ -123,7 +123,7 @@
     <div id="run-pause-modal" class="modal" hidden>
       <div class="sheet pinned">
         <div class="scene-banner" aria-hidden="true"></div>
-        <h2>Paused</h2>
+        <h2 data-i18n="paused">Paused</h2>
         <div id="run-pause-sub" class="pill-row sheet-pills"></div>
         <div class="sheet-scroll">
           <div id="run-pause-stats" class="stats-grid"></div>
@@ -132,21 +132,21 @@
         <div class="sheet-actions">
           <div class="sound-switches" role="group"></div>
           <div class="stack">
-            <button id="btn-run-resume" class="primary">Resume</button>
+            <button id="btn-run-resume" class="primary" data-i18n="resume">Resume</button>
             <div class="row">
-              <button id="btn-run-restart" class="secondary">Restart</button>
-              <button id="btn-run-quit" class="secondary">Quit</button>
+              <button id="btn-run-restart" class="secondary" data-i18n="restart">Restart</button>
+              <button id="btn-run-quit" class="secondary" data-i18n="quit">Quit</button>
             </div>
-            <button id="btn-run-surrender" class="secondary surrender" hidden>Surrender</button>
+            <button id="btn-run-surrender" class="secondary surrender" hidden data-i18n="surrender">Surrender</button>
           </div>
-          <button class="seed-btn" data-seed title="Copy this world's seed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+          <button class="seed-btn" data-seed title="Copy this world's seed" data-i18n-title="copySeed"><span class="seed-label"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
         </div>
       </div>
     </div>
 
     <div id="results-modal" class="modal" hidden>
       <div class="sheet results">
-        <div id="results-badge" class="best-badge" hidden>New best</div>
+        <div id="results-badge" class="best-badge" hidden data-i18n="newBest">New best</div>
         <div id="results-kicker" class="results-kicker"></div>
         <div id="results-score" class="results-score"></div>
         <div id="results-caption" class="results-caption"></div>
@@ -154,19 +154,19 @@
         <div id="results-pills" class="pill-row results-pills"></div>
         <div id="results-sizes" class="stats-sizes"></div>
         <div class="stack">
-          <button id="btn-again" class="primary">Play again</button>
-          <button id="btn-results-menu" class="secondary">Menu</button>
+          <button id="btn-again" class="primary" data-i18n="playAgain">Play again</button>
+          <button id="btn-results-menu" class="secondary" data-i18n="menu">Menu</button>
         </div>
       </div>
     </div>
 
     <div id="coach-modal" class="modal coach-modal" hidden>
       <div class="sheet coach">
-        <h2>Controls</h2>
+        <h2 data-i18n="controls">Controls</h2>
         <div id="coach-items" class="coach-items"></div>
         <div class="stack">
-          <button id="btn-coach-ok" class="primary">Got it</button>
-          <button id="btn-coach-guide" class="secondary">Back to guide</button>
+          <button id="btn-coach-ok" class="primary" data-i18n="gotIt">Got it</button>
+          <button id="btn-coach-guide" class="secondary" data-i18n="backToGuide">Back to guide</button>
         </div>
       </div>
     </div>
@@ -183,11 +183,11 @@
         </div>
         <div class="stack">
           <div id="mode-continue-row" class="continue-row">
-            <button id="btn-mode-continue" class="primary">Continue</button>
-            <button id="btn-mode-delete" class="icon-btn trash-btn" aria-label="Delete save" title="Delete save"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5.5M14 11v5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button id="btn-mode-continue" class="primary" data-i18n="continue">Continue</button>
+            <button id="btn-mode-delete" class="icon-btn trash-btn" aria-label="Delete save" data-i18n-label="deleteSave" title="Delete save" data-i18n-title="deleteSave"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5.5M14 11v5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           </div>
-          <button id="btn-mode-new" class="secondary">New</button>
-          <button class="secondary" data-close>Close</button>
+          <button id="btn-mode-new" class="secondary" data-i18n="new">New</button>
+          <button class="secondary" data-close data-i18n="close">Close</button>
         </div>
       </div>
     </div>
@@ -219,7 +219,7 @@
         <section id="menu-home" class="menu-screen">
           <div id="menu-logo" class="menu-logo" aria-hidden="true"></div>
           <div class="menu-title">Infinite<span>Shikaku</span></div>
-          <p class="menu-tag">Never-ending Shikaku.</p>
+          <p class="menu-tag" data-i18n="tagline">Never-ending Shikaku.</p>
           <button id="btn-resume-last" class="primary resume-last" hidden>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
             <span class="style-text"><span class="resume-name"></span><span class="resume-line"></span></span>
@@ -227,67 +227,69 @@
           <div class="style-list">
             <button class="style-btn" data-style="infinity">
               <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3 0 6-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3 0-6-7-9-7z" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></svg>
-              <span class="style-text"><span class="style-name">Infinity</span><span class="style-line">Explore at your own pace. Always saved.</span></span>
+              <span class="style-text"><span class="style-name" data-i18n="style.infinity">Infinity</span><span class="style-line" data-i18n="line.infinity">Explore at your own pace. Always saved.</span></span>
             </button>
             <button class="style-btn" data-style="timeattack">
               <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M12 9.5v4.2l2.8 1.7M9.5 3h5M12 3v2.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
-              <span class="style-text"><span class="style-name">Time Attack</span><span class="style-line">Clear as much ground as you can before time runs out.</span></span>
+              <span class="style-text"><span class="style-name" data-i18n="style.timeattack">Time Attack</span><span class="style-line" data-i18n="line.timeattack">Clear as much ground as you can before time runs out.</span></span>
             </button>
             <button class="style-btn" data-style="survival">
               <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/><path d="M7 12h2.5l1.5-2.5 2 5 1.5-2.5H17" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span class="style-text"><span class="style-name">Survival</span><span class="style-line">Every solve buys more time. How long can you last?</span></span>
+              <span class="style-text"><span class="style-name" data-i18n="style.survival">Survival</span><span class="style-line" data-i18n="line.survival">Every solve buys more time. How long can you last?</span></span>
             </button>
           </div>
           <div class="menu-pair">
           <button id="btn-profile" class="style-btn profile-btn">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M4.8 20c.9-3.6 3.7-5.6 7.2-5.6s6.3 2 7.2 5.6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
-            <span>Profile</span>
+            <span data-i18n="profile">Profile</span>
           </button>
           <button id="btn-seeded" class="style-btn profile-btn">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h15M4 15h15" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
-            <span>Seeded</span>
+            <span data-i18n="style.seeded">Seeded</span>
           </button>
           </div>
         </section>
 
         <section id="menu-profile" class="menu-screen" hidden>
-          <button id="btn-profile-back" class="back-btn" aria-label="Back to main menu">
+          <button id="btn-profile-back" class="back-btn" aria-label="Back to main menu" data-i18n-label="backToMain">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Back
+            <span data-i18n="back">Back</span>
           </button>
-          <h2 class="style-title">Profile</h2>
+          <h2 class="style-title" data-i18n="profile">Profile</h2>
           <p id="profile-since" class="style-pitch"></p>
           <div id="profile-grid" class="stats-grid"></div>
-          <div class="field-label profile-label">Zones by play style</div>
+          <div class="field-label profile-label" data-i18n="byStyle">Zones by play style</div>
           <div id="profile-styles" class="pill-row"></div>
-          <div class="field-label profile-label">By grid size</div>
+          <div class="field-label profile-label" data-i18n="bySize">By grid size</div>
           <div id="profile-sizes" class="stats-sizes"></div>
           <div class="sound-switches" role="group"></div>
-          <div class="field-label profile-label" id="theme-label">Theme</div>
+          <label class="field-label profile-label" for="language-picker" data-i18n="language">Language</label>
+          <select id="language-picker" class="language-picker"></select>
+          <div class="field-label profile-label" id="theme-label" data-i18n="theme">Theme</div>
           <div id="theme-picker" class="theme-grid" role="radiogroup" aria-labelledby="theme-label"></div>
           <div class="profile-danger">
-            <button id="btn-delete-stats" class="secondary surrender">Delete statistics</button>
-            <button id="btn-reset-progress" class="secondary surrender">Reset progress</button>
+            <button id="btn-delete-stats" class="secondary surrender" data-i18n="deleteStats">Delete statistics</button>
+            <button id="btn-reset-progress" class="secondary surrender" data-i18n="resetProgress">Reset progress</button>
           </div>
         </section>
 
         <section id="menu-seeded" class="menu-screen" hidden>
-          <button id="btn-seeded-back" class="back-btn" aria-label="Back to main menu">
+          <button id="btn-seeded-back" class="back-btn" aria-label="Back to main menu" data-i18n-label="backToMain">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Back
+            <span data-i18n="back">Back</span>
           </button>
-          <h2 class="style-title">Seeded</h2>
-          <p class="style-pitch">Play any world from its seed code. Seeded games aren't saved and don't count toward your statistics.</p>
-          <label class="field-label" for="seed-input">Seed code</label>
+          <h2 class="style-title" data-i18n="style.seeded">Seeded</h2>
+          <p class="style-pitch" data-i18n="seededPitch">Play any world from its seed code. Seeded games aren't saved and don't count toward your statistics.</p>
+          <label class="field-label" for="seed-input" data-i18n="seedCode">Seed code</label>
           <input id="seed-input" class="seed-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="a1CLHA_1K9ZQ3" maxlength="20" />
           <div id="seed-preview" class="pill-row seed-preview"></div>
-          <button id="btn-seed-play" class="primary start-btn" disabled>Play</button>
+          <button id="btn-seed-play" class="primary start-btn" disabled data-i18n="play">Play</button>
         </section>
 
         <section id="menu-style" class="menu-screen" hidden>
-          <button id="btn-back" class="back-btn" aria-label="Back to main menu">
+          <button id="btn-back" class="back-btn" aria-label="Back to main menu" data-i18n-label="backToMain">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Back
+            <span data-i18n="back">Back</span>
           </button>
           <h2 id="style-title" class="style-title"></h2>
           <p id="style-pitch" class="style-pitch"></p>
@@ -297,37 +299,37 @@
           <div id="run-panel" class="run-panel" hidden>
             <div id="run-cards" class="mode-grid"></div>
             <div id="run-size-field" class="field" hidden>
-              <div class="field-label">Grid</div>
-              <div id="run-sizes" class="seg seg-wrap" role="radiogroup" aria-label="Grid size"></div>
+              <div class="field-label" data-i18n="grid">Grid</div>
+              <div id="run-sizes" class="seg seg-wrap" role="radiogroup" aria-label="Grid size" data-i18n-label="gridSize"></div>
             </div>
             <div id="run-diff-field" class="field" hidden>
-              <div class="field-label">Challenge</div>
-              <div id="run-diffs" class="seg" role="radiogroup" aria-label="Challenge"></div>
+              <div class="field-label" data-i18n="challenge">Challenge</div>
+              <div id="run-diffs" class="seg" role="radiogroup" aria-label="Challenge" data-i18n-label="challenge"></div>
             </div>
             <div id="run-minutes-field" class="field">
-              <div class="field-label">Time</div>
-              <div id="run-minutes" class="seg" role="radiogroup" aria-label="Time limit"></div>
+              <div class="field-label" data-i18n="time">Time</div>
+              <div id="run-minutes" class="seg" role="radiogroup" aria-label="Time limit" data-i18n-label="timeLimit"></div>
             </div>
             <div id="run-start-row" class="best-row" hidden>
-              <div class="field-label">Starting time</div>
+              <div class="field-label" data-i18n="startingTime">Starting time</div>
               <div id="run-start-time" class="pill-row"></div>
             </div>
             <div class="best-row">
-              <div class="field-label">Personal best</div>
+              <div class="field-label" data-i18n="personalBest">Personal best</div>
               <div id="run-best" class="pill-row"></div>
             </div>
             <div id="sv-saved" class="saved-run" hidden>
-              <div class="field-label">Run in progress</div>
+              <div class="field-label" data-i18n="runInProgress">Run in progress</div>
               <div id="sv-saved-pills" class="pill-row"></div>
               <div class="mode-actions">
                 <div class="continue-row">
-                  <button id="btn-sv-continue" class="primary">Continue</button>
-                  <button id="btn-sv-delete" class="icon-btn trash-btn" aria-label="Delete save" title="Delete save"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5.5M14 11v5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  <button id="btn-sv-continue" class="primary" data-i18n="continue">Continue</button>
+                  <button id="btn-sv-delete" class="icon-btn trash-btn" aria-label="Delete save" data-i18n-label="deleteSave" title="Delete save" data-i18n-title="deleteSave"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5.5M14 11v5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                 </div>
-                <button id="btn-sv-new" class="secondary">New run</button>
+                <button id="btn-sv-new" class="secondary" data-i18n="newRun">New run</button>
               </div>
             </div>
-            <button id="btn-run-start" class="primary start-btn">Start</button>
+            <button id="btn-run-start" class="primary start-btn" data-i18n="start">Start</button>
           </div>
         </section>
         <div id="menu-status" class="menu-status" role="status" aria-live="polite"></div>
