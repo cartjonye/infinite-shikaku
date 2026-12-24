@@ -12,6 +12,7 @@ import type { Theme } from '../types';
 export const washi: Theme = {
   id: 'washi',
   name: 'Washi',
+  unit: 'mats',
   dark: true,
   fonts: {
     ui: `"M PLUS Rounded 1c", ${SYSTEM_STACK}`,

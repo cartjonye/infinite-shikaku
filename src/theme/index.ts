@@ -9,6 +9,7 @@ import { LATIN_RANGE } from './fonts';
 import { allThemes, getTheme } from './registry';
 import { DEFAULT_THEME } from './themes';
 import type { FontSpec, Theme, UiColours } from './types';
+import { UNITS } from './units';
 
 export type { Theme } from './types';
 export { allThemes, getTheme, registerTheme } from './registry';
@@ -24,6 +25,10 @@ const listeners = new Set<(t: Theme) => void>();
 
 /** The theme in use. */
 export const currentTheme = (): Theme => current;
+
+/** A number of cells in the theme's own unit: "36 m²", "1 room", "1,250 tiles". */
+export const areaText = (cells: number, t: Theme = current): string =>
+  `${cells.toLocaleString('en-US')} ${UNITS[t.unit][cells === 1 ? 0 : 1]}`;
 
 /** Call fn whenever the theme changes. Returns a function that stops listening. */
 export function onThemeChange(fn: (t: Theme) => void): () => void {

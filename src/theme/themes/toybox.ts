@@ -9,6 +9,7 @@ import type { Theme } from '../types';
 export const toybox: Theme = {
   id: 'toybox',
   name: 'Toybox',
+  unit: 'cubes',
   dark: false,
   scene: 'toybox',
   fonts: {

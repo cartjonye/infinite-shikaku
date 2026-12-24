@@ -9,6 +9,7 @@ import type { Theme } from '../types';
 export const night: Theme = {
   id: 'night-windows',
   name: 'Night windows',
+  unit: 'rooms',
   dark: true,
   scene: 'night',
   fonts: {
