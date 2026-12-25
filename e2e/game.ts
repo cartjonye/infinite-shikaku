@@ -39,11 +39,12 @@ export async function storage(page: Page): Promise<Record<string, any>> {
   });
 }
 
-/** Open the game fresh and wait for the menu. */
-export async function boot(page: Page) {
+/** Open the game fresh and wait for the menu, skipping the welcome screen a new player gets. */
+export async function boot(page: Page, { skipSetup = true } = {}) {
   await page.goto('./');
   await expect(page.locator('#menu')).toBeVisible();
   await expect(page.locator('#boot')).toHaveCount(0);
+  if (skipSetup && (await page.locator('#menu-setup').isVisible())) await page.locator('#btn-setup-skip').click();
   await expect.poll(() => hook(page, 'inGame')).toBe(false);
 }
 

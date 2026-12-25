@@ -12,6 +12,7 @@ const requests = (page: Page) => {
 };
 
 test('silent until the first tap, then music by theme and effects by action', async ({ page }) => {
+  await boot(page); // past the welcome screen, which takes a tap
   const files = requests(page);
   await boot(page);
   expect((await audio(page)).context).toBeNull();
