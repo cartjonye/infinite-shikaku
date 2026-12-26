@@ -74,7 +74,7 @@ test('Seeded: codes are checked as you type, and seeded games are never saved', 
   await expect(play).toBeEnabled();
   await expect(page.locator('#seed-preview')).toContainText('From another version');
 
-  await input.fill('a1fc08_abc');
+  await input.fill('a2fc08_abc');
   await expect(play).toBeEnabled();
   await expect(page.locator('#seed-preview')).not.toContainText('From another version');
   await play.click();

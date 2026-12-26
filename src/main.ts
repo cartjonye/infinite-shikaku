@@ -41,6 +41,7 @@ import {
   type SaveData,
   type SizeStats,
 } from './storage';
+import { rate } from './rating';
 import { rectsOverlap, type Rect } from './types';
 import {
   TA_MINUTES,
@@ -1096,11 +1097,18 @@ function setSession(L: WorldLayout, d: SaveData, persisted: boolean) {
     L.setCurrent(L.levelOf(cur));
     cam = camFor(cur);
     lastInteracted = cur;
+    prepareAfter(cur);
   }
   document.body.classList.toggle('in-singles', isSingles(L));
   dirty = true;
 }
 
+
+/** Singles: make the following level ahead of time, so a slower phone never waits for it. */
+function prepareAfter(z: Zone) {
+  const after = layout.next?.(z);
+  if (after) zones.request(after);
+}
 
 /** Set while a solved Singles level is celebrated: goes to the next level right away. */
 let moveOn: (() => void) | null = null;
@@ -1111,6 +1119,7 @@ function nextSingle(newlyOpen: Zone[]) {
   const next = newlyOpen[0];
   if (!isSingles(L) || !next) return;
   zones.request(next, true);
+  prepareAfter(next);
   // Time Attack and Survival move on four times faster than Infinity (see pacing.ts)
   const { pause, slide: SLIDE_MS } = pacing(!!run, !!scene());
   const go = () => {
@@ -1294,9 +1303,15 @@ function floatText(z: Zone, text: string) {
   window.setTimeout(() => el.remove(), 1400);
 }
 
+/** How much thinking a generated zone needs (see rating.ts); undefined until it is generated. */
+function challengeOf(z: Zone): number | undefined {
+  const p = zones.get(z);
+  return p && (p.challenge ??= rate(p.clues, p.size).challenge);
+}
+
 function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   if (!run) return;
-  const bonus = creditSolve(run, z.size, ms);
+  const bonus = creditSolve(run, z.size, ms, run.style === 'survival' ? challengeOf(z) : undefined);
   recordSolve(run.style, z.size, ms);
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
@@ -1326,6 +1341,17 @@ function runPills(r: RunState): (string | [string, string])[] {
   ];
 }
 
+/** What the next solve pays: exact for the next level in Singles, typical for the smallest and biggest grids in World modes. */
+function nextBonuses(n: number): [string, string][] {
+  const row = (size: number, challenge?: number): [string, string] => [
+    t('stat.nextBonus', { size: `${size}×${size}` }),
+    t('seconds', { n: survivalBonusMs(size, n, challenge) / 1000 }),
+  ];
+  if (!isSingles(layout)) return [row(6), row(24)];
+  const z = world.openZones()[0] ?? layout.levelZone(layout.current());
+  return [row(z.size, challengeOf(z))];
+}
+
 function openRunPause() {
   if (!run) return;
   saveNow();
@@ -1337,14 +1363,8 @@ function openRunPause() {
     [t('stat.zones'), num(run.zones)],
     // Time Attack has no "time played": it is always the run length minus the time left
     ...(run.style === 'survival' ? [[t('stat.survived'), fmt(run.elapsedMs)] as [string, string]] : []),
-    // Singles have one Shikaku next, so only its size's bonus; World modes show the smallest and biggest grids
     ...(run.style === 'survival'
-      ? (isSingles(layout) ? [(world.openZones()[0] ?? layout.levelZone(layout.current())).size] : [6, 24]).map(
-          (n): [string, string] => [
-            t('stat.nextBonus', { size: `${n}×${n}` }),
-            t('seconds', { n: survivalBonusMs(n, run!.zones + 1) / 1000 }),
-          ],
-        )
+      ? nextBonuses(run.zones + 1)
       : []),
   ];
   // one grid size solved (always so in Focused): best and average replace a one-row table

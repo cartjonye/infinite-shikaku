@@ -3,7 +3,7 @@
  * bounded (least recently used zones are dropped and regenerate on demand).
  */
 import { generateZone } from './generator';
-import type { WorldLayout, Zone } from './layouts';
+import { zoneSpec, type WorldLayout, type Zone } from './layouts';
 import type { Puzzle } from './types';
 
 const IN_FLIGHT = 4;
@@ -43,7 +43,7 @@ export class ZoneCache {
   }
 
   private spec(z: Zone) {
-    return { x0: z.x0, y0: z.y0, size: z.size, depth: this.layout.depthFor(z), seedId: z.seedId };
+    return zoneSpec(this.layout, z);
   }
 
   /** Stop the worker (when leaving a game). */

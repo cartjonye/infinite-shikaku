@@ -5,9 +5,15 @@ failOnPageErrors();
 
 const SLOT = 'infinite-shikaku:survival:classic-easy';
 const RECORD = 'sv:classic-easy';
-/** Classic Easy starts on a 6×6: 90 s on the clock, and 30 s for each of the first three solves. */
+/** Classic Easy starts on a 6×6: 90 s on the clock. */
 const START_MS = 90_000;
-const BONUS_MS = 30_000;
+/** The first three 6×6 solves pay 30 s, times 0.75 to 1.5 depending on how hard the puzzle is. */
+const expectBonuses = (ms: number, solves: number) => {
+  expect(ms).toBeGreaterThanOrEqual(solves * 22_000);
+  expect(ms).toBeLessThanOrEqual(solves * 45_000);
+  // whole seconds
+  expect(Math.abs(ms / 1000 - Math.round(ms / 1000))).toBeLessThan(0.001);
+};
 
 /** Time left plus time survived: only a bonus may change it, however long the test takes. */
 const totalMs = (page: Page) => game(page, (g) => g.run.clockMs + g.run.elapsedMs);
@@ -36,14 +42,20 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Survival: every solve adds its time bonus to the clock', async ({ page }) => {
+  // the pause sheet promises exactly what the solve then pays
+  await page.locator('#btn-pause').click();
+  const promised = Number(/bonus\s*\+(\d+)s/.exec(await page.locator('#run-pause-stats').innerText())![1]) * 1000;
+  await page.locator('#btn-run-resume').click();
+  await game(page, (g) => g.skipCountdown());
   await solveZone(page, await currentLevel(page));
   expect(await game(page, (g) => g.run.zones)).toBe(1);
-  expect(await totalMs(page)).toBeCloseTo(START_MS + BONUS_MS, 3);
+  expect(await totalMs(page)).toBeCloseTo(START_MS + promised, 3);
+  expectBonuses(promised, 1);
 
   await expect.poll(() => hook(page, 'current')).toBe('L2');
   await solveZone(page, await currentLevel(page));
   expect(await game(page, (g) => ({ zones: g.run.zones, area: g.run.area }))).toEqual({ zones: 2, area: 72 });
-  expect(await totalMs(page)).toBeCloseTo(START_MS + 2 * BONUS_MS, 3);
+  expectBonuses((await totalMs(page)) - START_MS, 2);
 });
 
 test('Survival: a run in progress resumes after a reload', async ({ page }) => {
@@ -80,7 +92,7 @@ test('Survival: a run in progress resumes after a reload', async ({ page }) => {
   expect(await currentLevel(page)).toBe('L2');
   await solveZone(page, 'L2');
   expect(await game(page, (g) => g.run.zones)).toBe(2);
-  expect(await totalMs(page)).toBeCloseTo(START_MS + 2 * BONUS_MS, 3);
+  expectBonuses((await totalMs(page)) - START_MS, 2);
 });
 
 test('Survival: Surrender ends the run and counts the time survived', async ({ page }) => {

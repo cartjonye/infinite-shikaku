@@ -8,8 +8,8 @@ Every mode belongs to one of two families:
 
 | Family | Mode | What it is | Layout |
 |---|---|---|---|
-| **Singles**: one Shikaku at a time | **Classic** | Levels follow a 10-level size pattern per difficulty (Easy, Medium, Hard, Expert), repeating and getting harder | `src/layouts/singles.ts` |
-| | **Focused** | Every level is the grid size you pick (6 to 24), each a little harder | `src/layouts/singles.ts` |
+| **Singles**: one Shikaku at a time | **Classic** | Levels follow a 10-level size pattern per difficulty (Easy, Medium, Hard, Expert), repeating a step harder each time | `src/layouts/singles.ts` |
+| | **Focused** | Every level is the grid size you pick (6 to 24), climbing from that size's easiest puzzles to its hardest | `src/layouts/singles.ts` |
 | **World**: a map you explore | **Journey** | Zones grow in concentric rings from 6×6 to 24×24 | `src/layouts/journey.ts` |
 | | **Mosaic** | Random 66×66 patchworks of every size | `src/layouts/mosaic.ts` |
 
@@ -17,12 +17,23 @@ Classic's level patterns:
 
 | Difficulty | Levels 1 to 10 |
 |---|---|
-| Easy | 6, 6, 8, 6, 6, 8, 6, 6, 8, 10 |
-| Medium | 8, 8, 10, 8, 12, 8, 8, 10, 10, 12 |
-| Hard | 10, 10, 12, 12, 15, 16, 12, 15, 16, 18 |
-| Expert | 15, 15, 16, 18, 20, 15, 16, 18, 20, 24 |
+| Easy | 6, 6, 8, 6, 8, 6, 6, 8, 8, 8 |
+| Medium | 8, 8, 10, 8, 10, 8, 8, 10, 10, 10 |
+| Hard | 10, 10, 12, 10, 12, 10, 10, 12, 12, 12 |
+| Expert | 12, 12, 15, 12, 15, 12, 12, 15, 15, 15 |
 
 Singles levels are keyed and seeded by level number, so their position on the board is purely visual. Moving to the next level is a straight slide in which the finished Shikaku fades out and the next fades in.
+
+### Difficulty
+
+Difficulty is how much thinking each number needs, not how big the grid is or how many numbers it has. `rate` in `src/rating.ts` solves a puzzle the way a person would, always taking the easiest step (only one rectangle fits; only this number reaches a cell; comparing numbers; trying one rectangle in the head). It adds a cost for how many rectangles fit each number at the start, and averages everything per number into a **challenge** from about 4 to 22. The costs are estimates checked against a few paired playtests (`PLAYTEST_PAIRS` in `tests/rating.test.ts`).
+
+Singles levels ask the generator for a target challenge (`src/layouts/singles.ts`). It makes a puzzle, then moves numbers inside their rectangles until the rating is within 8% of the target. No puzzle made this way needs a blind guess, and only the hardest for each size may need a rectangle tried in the head (`tierCap`).
+
+- Every 10 levels climb, ease off at level 6 and peak at level 10.
+- Classic starts each difficulty at its own challenge (`CLASSIC_CHALLENGE`), and every finished 10 levels add 4%, up to 20%.
+- Focused goes from its size's easiest to its hardest over five loops of 10 (`CHALLENGE_RANGE` holds what each size can reach).
+- Journey and Mosaic still use distance (`difficultyFor`), because they redraw many solved zones at once.
 
 Mosaic details:
 - The tilings come from the bundled square-tiling-66 dataset: `public/tilings_66x66.packed.txt` and `src/vendor/tiling.js`.
@@ -36,7 +47,7 @@ Once there is a saved Infinity game, the main menu opens with **Continue**, whic
 - **Infinity**: tap a card for its sheet with **Continue** or **New** (Classic asks for a difficulty, Focused for a size). One save per mode.
 - **Time Attack**: clear as much area as possible in 2, 5 or 10 minutes, in a fresh game of the chosen mode. Not saved; personal bests are kept per mode, option and length.
 - **Area** (in cells, shown in the theme's own unit: m², rooms, tiles; see Themes) counts every solved zone plus every cell covered by a rectangle on an unsolved one, right or wrong, so a zone left almost solved when the clock runs out still earns most of its area. Survival time bonuses still need a whole solve.
-- **Survival**: every solved zone adds time, read from the fixed matrix `SURVIVAL_BONUS_S` in `src/runs.ts` (grid size × run step; a step is three zones, and the last column applies from zone 73). 6×6 goes from 30 s to 6 s, 24×24 from 240 s to 120 s. A run starts with 3× the first grid's first bonus (`SURVIVAL_START_S`): 90 s on a 6×6 start, up to 12:00 on Focused 24×24. A run in progress is saved per mode and option. Surrender ends the run with the time survived counted.
+- **Survival**: every solved zone adds time, read from the fixed matrix `SURVIVAL_BONUS_S` in `src/runs.ts` (grid size × run step; a step is three zones, and the last column applies from zone 73), times 0.75 to 1.5 depending on how challenging the puzzle was for its size (`challengeFactor`). 6×6 goes from 30 s to 6 s, 24×24 from 240 s to 120 s. A run starts with 3× the first grid's first bonus (`SURVIVAL_START_S`): 90 s on a 6×6 start, up to 12:00 on Focused 24×24. A run in progress is saved per mode and option. Surrender ends the run with the time survived counted.
 
 In Time Attack and Survival the game moves on four times faster after a solve than in Infinity: a solved level pauses 150 ms instead of 600 ms (2,200 ms in an illustrated theme), slides to the next in 188 ms instead of 750 ms, and Continue glides to the next zone in 163 ms instead of 650 ms (`src/pacing.ts`).
 
@@ -46,7 +57,7 @@ Run logic lives in `src/runs.ts`.
 
 Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `first-run`, `schema`, `version`, `theme`, `language`, `sound`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
 
-**Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(schema)(mode)(option)_(seed)`, e.g. `a1CLHA_1K9ZQ3`: schema, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. Codes are read case-insensitively, and older codes with a numeric schema (such as `6CLHA_…`) still parse.
+**Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(schema)(mode)(option)_(seed)`, e.g. `a2CLHA_1K9ZQ3`: schema, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. Codes are read case-insensitively, and older codes with a numeric schema (such as `6CLHA_…`) still parse.
 
 **Versions.** Two versions are stored. The `schema` key holds the storage schema (`SCHEMA` in `src/storage.ts`), named by release stage and number: `a1`, `a2`, … during alpha, then `b1`, …. Every save and the profile carry it as `v`. When the stored schema differs from the game's, every `infinite-shikaku:` key is wiped once, so bump it whenever stored data changes shape or old worlds would generate differently. The `version` key holds the app version that last ran (from `package.json`, currently 0.1.0), and each save records the version that last wrote it as `appVersion`, for future migrations. The app version is injected at build time as `__APP_VERSION__` (`vite.config.ts`); the Android `versionName` matches it.
 

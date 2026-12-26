@@ -66,7 +66,7 @@ describe('profile: all-time statistics', () => {
     writeSave(d);
     mem.set(PROFILE_KEY, JSON.stringify({ ...emptyProfile(), v: 1, zonesSolved: 99 }));
     const p = loadProfile();
-    expect(p.v).toBe('a1');
+    expect(p.v).toBe('a2');
     expect(p.zonesSolved).toBe(2);
   });
 

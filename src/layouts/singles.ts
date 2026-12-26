@@ -4,13 +4,16 @@
  * - Classic: a 10-level pattern of grid sizes per difficulty, repeating forever.
  * - Focused: every level is the grid size the player picked.
  *
- * Every level is a little harder than the one before. Levels sit in a row along the
+ * Difficulty is thinking per number (see rating.ts), not grid size. Every 10 levels climb,
+ * ease off at level 6 and peak at level 10; the next 10 do the same a step higher, up to
+ * what the grid size allows. Levels sit in a row along the
  * x axis, centred on the same line with a gap between them, so moving to the next level
  * is a straight horizontal slide. Positions are purely visual: zone keys ("L7") and
  * puzzle seeds come from the level number. Only the current level is drawn, plus the
  * previous one while a slide runs (fading out as the next one fades in).
  */
 import { t } from '../i18n';
+import { CHALLENGE_RANGE, clampChallenge } from '../rating';
 import type { ModeId, WorldLayout, Zone } from './types';
 import { ZonePool } from './types';
 
@@ -19,13 +22,30 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 
 /** Classic: grid size of levels 1 to 10; the pattern repeats from level 11. */
 export const CLASSIC_PATTERNS: Record<Difficulty, number[]> = {
-  easy: [6, 6, 8, 6, 6, 8, 6, 6, 8, 10],
-  medium: [8, 8, 10, 8, 12, 8, 8, 10, 10, 12],
-  hard: [10, 10, 12, 12, 15, 16, 12, 15, 16, 18],
-  expert: [15, 15, 16, 18, 20, 15, 16, 18, 20, 24],
+  easy: [6, 6, 8, 6, 8, 6, 6, 8, 8, 8],
+  medium: [8, 8, 10, 8, 10, 8, 8, 10, 10, 10],
+  hard: [10, 10, 12, 10, 12, 10, 10, 12, 12, 12],
+  expert: [12, 12, 15, 12, 15, 12, 12, 15, 15, 15],
 };
-/** Classic: puzzle depth of level 1; each later level is one step deeper. */
-const CLASSIC_BASE_DEPTH: Record<Difficulty, number> = { easy: 1, medium: 8, hard: 16, expert: 26 };
+/** Classic: the middle challenge of each difficulty's first 10 levels. */
+const CLASSIC_CHALLENGE: Record<Difficulty, number> = { easy: 5, medium: 7.4, hard: 10.4, expert: 14 };
+/** Challenge of levels 1 to 10 against the middle: climb, ease off at 6, peak at 10. */
+const LOOP = [0.9, 0.95, 1, 1.03, 1.06, 0.88, 0.97, 1.03, 1.07, 1.14];
+const loopFactor = (level: number) => LOOP[(level - 1) % 10];
+/** How many times the 10-level loop has been finished before this level, up to a cap. */
+const loopsDone = (level: number, cap: number) => Math.min(cap, Math.floor((level - 1) / 10));
+
+/** Classic: each finished loop adds 4%, up to 20%. */
+export const classicChallenge = (d: Difficulty, level: number) =>
+  clampChallenge(classicLevelSize(d, level), CLASSIC_CHALLENGE[d] * loopFactor(level) * (1 + 0.04 * loopsDone(level, 5)));
+
+/** Focused: from the size's easiest to its hardest in five loops, then it stays there. */
+export function focusedChallenge(size: number, level: number): number | undefined {
+  const range = CHALLENGE_RANGE[size];
+  if (!range) return undefined; // the guided first puzzle's 5×5 board, which is hand-made
+  const { min, max } = range;
+  return clampChallenge(size, (min + ((max - min) * loopsDone(level, 4)) / 4) * loopFactor(level));
+}
 
 /** Focused: the grid sizes a player can pick. */
 export const FOCUSED_SIZES = [6, 8, 10, 12, 15, 16, 18, 20, 24];
@@ -59,7 +79,7 @@ export interface SinglesLayout extends WorldLayout {
 interface SinglesSpec {
   mode: ModeId;
   sizeOf(level: number): number;
-  depthOf(level: number): number;
+  challengeOf(level: number): number | undefined;
 }
 
 function createSinglesLayout(spec: SinglesSpec): SinglesLayout {
@@ -102,6 +122,7 @@ function createSinglesLayout(spec: SinglesSpec): SinglesLayout {
     return voids.get(1, x, y);
   };
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  const levelNumber = (z: Zone) => levelByKey.get(z.key) ?? 1;
 
   return {
     mode: spec.mode,
@@ -116,8 +137,9 @@ function createSinglesLayout(spec: SinglesSpec): SinglesLayout {
       const shown = slide ? [levelZone(slide.from), levelZone(current)] : [levelZone(current)];
       return shown.filter((z) => !(z.x0 + z.size < x0 || z.x0 > x1 || z.y0 + z.size < y0 || z.y0 > y1));
     },
-    depthFor: (z) => spec.depthOf(Math.max(1, levelByKey.get(z.key) ?? 1)),
-    label: (z) => t('level', { n: levelByKey.get(z.key) ?? 1 }),
+    depthFor: levelNumber,
+    challengeFor: (z) => spec.challengeOf(levelNumber(z)),
+    label: (z) => t('level', { n: levelNumber(z) }),
     expansionBanner: false,
     unlockRule: 'sequence',
     next: (z) => {
@@ -166,11 +188,11 @@ export function createClassicLayout(difficulty: Difficulty): SinglesLayout {
   return createSinglesLayout({
     mode: 'classic',
     sizeOf: (n) => classicLevelSize(difficulty, n),
-    depthOf: (n) => CLASSIC_BASE_DEPTH[difficulty] + n - 1,
+    challengeOf: (n) => classicChallenge(difficulty, n),
   });
 }
 
-/** Singles Focused: every level is the chosen size, each a little harder. */
+/** Singles Focused: every level is the chosen size. */
 export function createFocusedLayout(size: number): SinglesLayout {
-  return createSinglesLayout({ mode: 'focused', sizeOf: () => size, depthOf: (n) => n });
+  return createSinglesLayout({ mode: 'focused', sizeOf: () => size, challengeOf: (n) => focusedChallenge(size, n) });
 }

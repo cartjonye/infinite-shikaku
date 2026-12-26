@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { generateZone, type ZoneSpec } from '../src/generator';
+import { generateZone } from '../src/generator';
 import {
   DIFFICULTIES,
   FOCUSED_SIZES,
@@ -20,6 +20,7 @@ import {
   createFocusedLayout,
   createJourneyLayout,
   createMosaicLayout,
+  zoneSpec,
   type WorldLayout,
   type Zone,
 } from '../src/layouts';
@@ -29,8 +30,7 @@ import { createTiler } from '../src/vendor/tiling';
 const tiler = createTiler(readFileSync(new URL('../public/tilings_66x66.packed.txt', import.meta.url), 'utf8'));
 const SEED = 20261130;
 const fp = (v: unknown) => createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 12);
-const spec = (L: WorldLayout, z: Zone): ZoneSpec => ({ x0: z.x0, y0: z.y0, size: z.size, depth: L.depthFor(z), seedId: z.seedId });
-const puzzleFp = (L: WorldLayout, z: Zone) => fp(generateZone(SEED, spec(L, z)));
+const puzzleFp = (L: WorldLayout, z: Zone) => fp(generateZone(SEED, zoneSpec(L, z)));
 const zonesFp = (L: WorldLayout, R: number) =>
   fp(
     L.zonesInRect(-R, -R, R, R)
@@ -59,10 +59,10 @@ describe('golden: layouts', () => {
     const levels = (L: ReturnType<typeof createClassicLayout>) =>
       Array.from({ length: 21 }, (_, i) => {
         const z = L.levelZone(i + 1);
-        return [z.key, z.x0, z.y0, z.size, z.seedId, L.depthFor(z)];
+        return [z.key, z.x0, z.y0, z.size, z.seedId, L.challengeFor!(z)];
       });
-    golden('classic-levels', fp(DIFFICULTIES.map((d) => levels(createClassicLayout(d)))), 'e8bfd5d6c871');
-    golden('focused-levels', fp(FOCUSED_SIZES.map((n) => levels(createFocusedLayout(n)))), 'c76337bb288c');
+    golden('classic-levels', fp(DIFFICULTIES.map((d) => levels(createClassicLayout(d)))), '3972e49d988d');
+    golden('focused-levels', fp(FOCUSED_SIZES.map((n) => levels(createFocusedLayout(n)))), '42a4f508a9ae');
   });
 });
 
@@ -78,10 +78,10 @@ describe('golden: puzzles', () => {
     golden('mosaic-puzzles', fp(zs.map((z) => puzzleFp(L, z))), '627e05b4dffa');
   });
   const CLASSIC: Record<string, string> = {
-    easy: 'bfb584a917c1',
-    medium: '9f4f8194eca3',
-    hard: '2ba2e88e6672',
-    expert: 'ea1cebbae218',
+    easy: '934b2b55ecb4',
+    medium: 'd92a5045f2da',
+    hard: '4c608dabba3a',
+    expert: '2f6375d9e425',
   };
   for (const d of DIFFICULTIES)
     it(`Classic ${d}: levels 1, 2, 10 and 11`, () => {
@@ -95,7 +95,7 @@ describe('golden: puzzles', () => {
         const L = createFocusedLayout(n);
         return puzzleFp(L, L.levelZone(3));
       })),
-      '527fb9d834d3',
+      'bb20a475bd37',
     );
   });
 });

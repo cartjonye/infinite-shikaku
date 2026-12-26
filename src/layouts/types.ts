@@ -1,3 +1,5 @@
+import type { ZoneSpec } from '../generator';
+
 /** Singles: Classic, Focused (one Shikaku at a time). World: Journey, Mosaic (a map). */
 export type ModeId = 'classic' | 'focused' | 'journey' | 'mosaic';
 export type ModeFamily = 'singles' | 'world';
@@ -36,8 +38,10 @@ export interface WorldLayout {
   zoneAtCell(x: number, y: number): Zone;
   /** all zones intersecting [x0,x1)×[y0,y1) */
   zonesInRect(x0: number, y0: number, x1: number, y1: number): Zone[];
-  /** drives puzzle difficulty (1 = easiest) */
+  /** World modes: drives puzzle difficulty (1 = easiest). Singles: the level number. */
   depthFor(z: Zone): number;
+  /** Singles: how much thinking this level should need (see rating.ts) */
+  challengeFor?(z: Zone): number | undefined;
   /** short position label for the HUD, e.g. "Depth 7" or "1,250 m" */
   label(z: Zone): string;
   /** show "the world expands" when a new size first unlocks */
@@ -60,6 +64,16 @@ export interface WorldLayout {
   /** true while the layout itself animates (keeps frames coming) */
   animating?(): boolean;
 }
+
+/** Everything the generator needs to make this zone's puzzle. */
+export const zoneSpec = (L: WorldLayout, z: Zone): ZoneSpec => ({
+  x0: z.x0,
+  y0: z.y0,
+  size: z.size,
+  depth: L.depthFor(z),
+  seedId: z.seedId,
+  challenge: L.challengeFor?.(z),
+});
 
 export const zoneKey = (size: number, x0: number, y0: number) => `${size}@${x0},${y0}`;
 
