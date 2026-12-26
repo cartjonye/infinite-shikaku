@@ -10,7 +10,8 @@
  *   4 what-if    trying a rectangle in the head breaks something straight away
  *
  * `challenge` is the average thinking cost per number, so a big easy grid is long, not
- * hard. The costs in COST are estimates, not measured play times.
+ * hard. The costs in COST are estimates checked against a few paired playtests, not fitted
+ * to measured play times.
  *
  * Singles puzzles are generated to a target challenge, so changing anything here changes
  * existing worlds (see tests/golden.test.ts). Use only + - * / so that every device
@@ -34,8 +35,11 @@ const COST = {
   tier: [0, 1.5, 4, 10, 20],
   /** a number the steps above cannot place */
   stuck: 40,
-  /** per shape the number allows (12 has more than 7) */
-  shape: 0.4,
+  /**
+   * Per rectangle that fits the number at the start. In playtest pairs that shared an
+   * answer, the board with more room around its numbers felt harder every time.
+   */
+  fit: 0.8,
   /** looking for the next step: more when few numbers can be placed */
   scan: 0.5,
   /** a person searches about this many numbers at a time, not the whole board */
@@ -215,12 +219,6 @@ class Board {
   }
 }
 
-function shapeCount(v: number, n: number): number {
-  let k = 0;
-  for (let h = 1; h <= v; h++) if (v % h === 0 && h <= n && v / h <= n) k++;
-  return k;
-}
-
 /** Rate an n×n puzzle, using steps up to `maxTier`. */
 export function rate(clues: Clue[], n: number, maxTier: Tier = 4): Rating {
   const K = clues.length;
@@ -251,7 +249,7 @@ export function rate(clues: Clue[], n: number, maxTier: Tier = 4): Rating {
     const look = Math.min(COST.scanWindow, K - done);
     cost +=
       COST.tier[tier] +
-      COST.shape * shapeCount(clues[clue].v, n) +
+      COST.fit * m.byClue[clue].length +
       COST.scan * (look / Math.min(look, options.length) - 1) +
       COST.remember * remembered;
     tiers[clue] = tier;
@@ -319,16 +317,22 @@ export function rate(clues: Clue[], n: number, maxTier: Tier = 4): Rating {
  * the usual challenge of an untargeted puzzle (the middle one of 200).
  */
 export const CHALLENGE_RANGE: Record<number, { min: number; max: number; usual: number }> = {
-  6: { min: 3, max: 7, usual: 4.3 },
-  8: { min: 3.2, max: 9, usual: 5.2 },
-  10: { min: 3.5, max: 10, usual: 6.5 },
-  12: { min: 4, max: 10, usual: 6.9 },
-  15: { min: 5, max: 10, usual: 8.4 },
-  16: { min: 5.3, max: 10, usual: 8.1 },
-  18: { min: 5.6, max: 10.5, usual: 8.9 },
-  20: { min: 6, max: 10.5, usual: 9.4 },
-  24: { min: 6.5, max: 11, usual: 9.9 },
+  6: { min: 3.6, max: 8.8, usual: 5.6 },
+  8: { min: 4.4, max: 11.5, usual: 7.1 },
+  10: { min: 5.6, max: 14, usual: 9.2 },
+  12: { min: 6.6, max: 16, usual: 10.2 },
+  15: { min: 8.2, max: 18.5, usual: 12.7 },
+  16: { min: 8.2, max: 19, usual: 12.5 },
+  18: { min: 9.5, max: 19.5, usual: 13.6 },
+  20: { min: 10.4, max: 20.5, usual: 14.9 },
+  24: { min: 11.6, max: 22, usual: 16.6 },
 };
+
+/** The hardest kind of step a puzzle of this challenge may need: what-ifs only near the top of its size. */
+export function tierCap(size: number, challenge: number): Tier {
+  const share = challenge / (CHALLENGE_RANGE[size]?.usual ?? challenge);
+  return share < 0.75 ? 2 : share < 1.35 ? 3 : 4;
+}
 
 /** Keep a wished-for challenge within what this grid size allows. */
 export function clampChallenge(size: number, challenge: number): number {

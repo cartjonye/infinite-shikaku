@@ -28,7 +28,7 @@ export const CLASSIC_PATTERNS: Record<Difficulty, number[]> = {
   expert: [12, 12, 15, 12, 15, 12, 12, 15, 15, 15],
 };
 /** Classic: the middle challenge of each difficulty's first 10 levels. */
-const CLASSIC_CHALLENGE: Record<Difficulty, number> = { easy: 3.9, medium: 5.3, hard: 7, expert: 8.8 };
+const CLASSIC_CHALLENGE: Record<Difficulty, number> = { easy: 5, medium: 7.4, hard: 10.4, expert: 14 };
 /** Challenge of levels 1 to 10 against the middle: climb, ease off at 6, peak at 10. */
 const LOOP = [0.9, 0.95, 1, 1.03, 1.06, 0.88, 0.97, 1.03, 1.07, 1.14];
 const loopFactor = (level: number) => LOOP[(level - 1) % 10];
@@ -40,8 +40,10 @@ export const classicChallenge = (d: Difficulty, level: number) =>
   clampChallenge(classicLevelSize(d, level), CLASSIC_CHALLENGE[d] * loopFactor(level) * (1 + 0.04 * loopsDone(level, 5)));
 
 /** Focused: from the size's easiest to its hardest in five loops, then it stays there. */
-export function focusedChallenge(size: number, level: number): number {
-  const { min, max } = CHALLENGE_RANGE[size];
+export function focusedChallenge(size: number, level: number): number | undefined {
+  const range = CHALLENGE_RANGE[size];
+  if (!range) return undefined; // the guided first puzzle's 5×5 board, which is hand-made
+  const { min, max } = range;
   return clampChallenge(size, (min + ((max - min) * loopsDone(level, 4)) / 4) * loopFactor(level));
 }
 
@@ -77,7 +79,7 @@ export interface SinglesLayout extends WorldLayout {
 interface SinglesSpec {
   mode: ModeId;
   sizeOf(level: number): number;
-  challengeOf(level: number): number;
+  challengeOf(level: number): number | undefined;
 }
 
 function createSinglesLayout(spec: SinglesSpec): SinglesLayout {

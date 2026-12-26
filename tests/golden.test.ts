@@ -61,8 +61,8 @@ describe('golden: layouts', () => {
         const z = L.levelZone(i + 1);
         return [z.key, z.x0, z.y0, z.size, z.seedId, L.challengeFor!(z)];
       });
-    golden('classic-levels', fp(DIFFICULTIES.map((d) => levels(createClassicLayout(d)))), '63ae6362b38c');
-    golden('focused-levels', fp(FOCUSED_SIZES.map((n) => levels(createFocusedLayout(n)))), '2c59a1a09008');
+    golden('classic-levels', fp(DIFFICULTIES.map((d) => levels(createClassicLayout(d)))), '3972e49d988d');
+    golden('focused-levels', fp(FOCUSED_SIZES.map((n) => levels(createFocusedLayout(n)))), '42a4f508a9ae');
   });
 });
 
@@ -78,10 +78,10 @@ describe('golden: puzzles', () => {
     golden('mosaic-puzzles', fp(zs.map((z) => puzzleFp(L, z))), '627e05b4dffa');
   });
   const CLASSIC: Record<string, string> = {
-    easy: '6eb68e98d73d',
-    medium: '05958e067c27',
-    hard: '50de01fbe29b',
-    expert: '35796ba6f8dc',
+    easy: '934b2b55ecb4',
+    medium: 'd92a5045f2da',
+    hard: '4c608dabba3a',
+    expert: '2f6375d9e425',
   };
   for (const d of DIFFICULTIES)
     it(`Classic ${d}: levels 1, 2, 10 and 11`, () => {
@@ -95,7 +95,7 @@ describe('golden: puzzles', () => {
         const L = createFocusedLayout(n);
         return puzzleFp(L, L.levelZone(3));
       })),
-      'dfde3033d607',
+      'bb20a475bd37',
     );
   });
 });

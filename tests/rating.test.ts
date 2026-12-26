@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { TARGET_TOLERANCE, generateZone, tierCap } from '../src/generator';
+import { TARGET_TOLERANCE, generateZone } from '../src/generator';
 import { FOCUSED_SIZES } from '../src/layouts';
-import { CHALLENGE_RANGE, clampChallenge, rate } from '../src/rating';
+import { CHALLENGE_RANGE, clampChallenge, rate, tierCap } from '../src/rating';
 import type { Clue } from '../src/types';
 import { bruteCount, isValidTiling } from './helpers';
 
@@ -13,6 +13,25 @@ const parse = (rows: string[]): Clue[] =>
   rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [{ r, c, v: Number(ch) }])));
 const GENTLE = parse(['6...6..3.8', '..........', '8.339.....', '..........', '.........2', '..........', '6..44.5..6', '..49......', '..........', '..3....7.4']);
 const EXPERT = parse(['....6.....', '.6.....3..', '8.33.....8', '..........', '.....9...2', '.......7.6', '...44.5...', '..........', '.64.....4.', '3....9....']);
+/** 8x8 boards from a playtest, as [felt easier, felt harder]; both in a pair have the same answer (one is turned). */
+const PLAYTEST_PAIRS = [
+  [
+    ['.....6.4', '........', '........', '.67.....', '....8454', '.8..46..', '........', '...2....'],
+    ['.8..6...', '........', '..7....6', '..4.....', '2...8...', '...4....', '6....5..', '4.....4.'],
+  ],
+  [
+    ['.8..4..3', '......6.', '..4.6...', '..64....', '3.......', '.....4.5', '......2.', '24..3...'],
+    ['2..3....', '..6.....', '4....4..', '3...4.8.', '......4.', '.4..6...', '2.6.....', '.5.....3'],
+  ],
+  [
+    ['........', '4.26....', '........', '...84.8.', '.....8..', '.4..4.2.', '...3.6..', '2.3.....'],
+    ['...8.2..', '.......6', '..4..4..', '6......3', '......3.', '.2......', '........', '4.8.8.42'],
+  ],
+  [
+    ['4..6...6', '........', '3...5...', '28......', '.......2', '.23..8..', '.4......', '26.....3'],
+    ['.6..2.3.', '........', '.....8..', '.65....6', '...8....', '.....3..', '..3...4.', '4..2.2.2'],
+  ],
+];
 
 describe('rating', () => {
   it('tells apart two puzzles with the same size, numbers and answer', () => {
@@ -23,7 +42,7 @@ describe('rating', () => {
     expect(easy.solved && hard.solved).toBe(true);
     expect(easy.tiers.every((t) => t === 1)).toBe(true);
     expect(hard.tiers.filter((t) => t >= 3).length).toBe(6);
-    expect(hard.challenge).toBeGreaterThan(easy.challenge * 2.5);
+    expect(hard.challenge).toBeGreaterThan(easy.challenge * 2);
   });
 
   it('gives up, without claiming a solution, when there are two', () => {
@@ -43,6 +62,14 @@ describe('rating', () => {
     expect(clampChallenge(24, 1)).toBe(CHALLENGE_RANGE[24].min);
     expect(clampChallenge(7, 99)).toBe(99);
   });
+
+  it('agrees with the first paired playtest: same answer, and the second board of each pair felt harder', () => {
+    for (const [easier, harder] of PLAYTEST_PAIRS) {
+      const [a, b] = [easier, harder].map((rows) => rate(parse(rows), 8));
+      expect(a.solved && b.solved).toBe(true);
+      expect(b.challenge).toBeGreaterThan(a.challenge * 1.05);
+    }
+  });
 });
 
 describe('puzzles made to a target challenge', () => {
@@ -56,7 +83,7 @@ describe('puzzles made to a target challenge', () => {
           const p = make(size, target, i);
           expect(bruteCount(p.clues, size)).toBe(1);
           expect(isValidTiling(p.clues, p.solution, size)).toBe(true);
-          const r = rate(p.clues, size, tierCap(target));
+          const r = rate(p.clues, size, tierCap(size, target));
           expect(r.solved).toBe(true);
           expect(r.challenge).toBe(p.challenge);
           if (Math.abs(r.challenge - target) <= target * TARGET_TOLERANCE) hits++;
@@ -65,5 +92,5 @@ describe('puzzles made to a target challenge', () => {
     }, 60000);
   }
 
-  it('is deterministic', () => expect(make(10, 7, 4)).toEqual(make(10, 7, 4)));
+  it('is deterministic', () => expect(make(10, 9, 4)).toEqual(make(10, 9, 4)));
 });

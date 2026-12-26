@@ -26,9 +26,9 @@ Singles levels are keyed and seeded by level number, so their position on the bo
 
 ### Difficulty
 
-Difficulty is how much thinking each number needs, not how big the grid is or how many numbers it has. `rate` in `src/rating.ts` solves a puzzle the way a person would, always taking the easiest step (only one rectangle fits; only this number reaches a cell; comparing numbers; trying one rectangle in the head), and averages the cost per number into a **challenge** from about 3 (nearly everything is obvious) to 11. The step costs are estimates, still to be checked against real play times.
+Difficulty is how much thinking each number needs, not how big the grid is or how many numbers it has. `rate` in `src/rating.ts` solves a puzzle the way a person would, always taking the easiest step (only one rectangle fits; only this number reaches a cell; comparing numbers; trying one rectangle in the head). It adds a cost for how many rectangles fit each number at the start, and averages everything per number into a **challenge** from about 4 to 22. The costs are estimates checked against a few paired playtests (`PLAYTEST_PAIRS` in `tests/rating.test.ts`).
 
-Singles levels ask the generator for a target challenge (`src/layouts/singles.ts`). It makes a puzzle, then moves numbers inside their rectangles until the rating is within 8% of the target. No puzzle made this way needs a blind guess, and only challenges of 9 and up may need a rectangle tried in the head.
+Singles levels ask the generator for a target challenge (`src/layouts/singles.ts`). It makes a puzzle, then moves numbers inside their rectangles until the rating is within 8% of the target. No puzzle made this way needs a blind guess, and only the hardest for each size may need a rectangle tried in the head (`tierCap`).
 
 - Every 10 levels climb, ease off at level 6 and peak at level 10.
 - Classic starts each difficulty at its own challenge (`CLASSIC_CHALLENGE`), and every finished 10 levels add 4%, up to 20%.

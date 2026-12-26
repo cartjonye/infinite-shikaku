@@ -62,7 +62,7 @@ describe('Singles: Classic', () => {
   it('every level is uniquely solvable and gets harder each cycle', () => {
     for (const d of DIFFICULTIES) {
       const L = createClassicLayout(d);
-      const challenge = (n: number) => L.challengeFor!(L.levelZone(n));
+      const challenge = (n: number) => L.challengeFor!(L.levelZone(n))!;
       expect(challenge(11)).toBeGreaterThan(challenge(1));
       // each loop eases off at level 6 and peaks at level 10
       expect(challenge(6)).toBeLessThan(challenge(5));
@@ -84,7 +84,7 @@ describe('Singles: Focused', () => {
       for (let n = 1; n <= 15; n++) {
         expect(L.levelZone(n).size).toBe(size);
       }
-      const challenge = (n: number) => L.challengeFor!(L.levelZone(n));
+      const challenge = (n: number) => L.challengeFor!(L.levelZone(n))!;
       const { min, max } = CHALLENGE_RANGE[size];
       for (let n = 1; n <= 80; n++) {
         expect(challenge(n)).toBeGreaterThanOrEqual(min);
@@ -93,6 +93,11 @@ describe('Singles: Focused', () => {
       }
       expect(challenge(50)).toBe(max);
     }
+  });
+
+  it('sets no challenge for a size the game does not offer (the guided first puzzle)', () => {
+    const L = createFocusedLayout(5);
+    expect(L.challengeFor!(L.origin)).toBeUndefined();
   });
 
   it('opens levels in sequence like Classic', () => {
@@ -113,7 +118,7 @@ describe('Singles: keys, seeds and the level slide', () => {
   it('seeds each level by its number, so its board position never changes its puzzle', () => {
     const L = createFocusedLayout(8);
     const z = L.levelZone(5);
-    const spec = { size: z.size, depth: L.depthFor(z), seedId: z.seedId, challenge: 5 };
+    const spec = { size: z.size, depth: L.depthFor(z), seedId: z.seedId, challenge: 7 };
     expect(generateZone(9, { ...spec, x0: z.x0, y0: z.y0 })).toEqual(generateZone(9, { ...spec, x0: 999, y0: -42 }));
   });
 

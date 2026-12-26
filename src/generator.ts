@@ -6,7 +6,7 @@
  * challenge instead: the same generator makes a puzzle, then tuneClues moves its numbers
  * inside their rectangles until the rating is close enough.
  */
-import { rate, type Tier } from './rating';
+import { rate, tierCap } from './rating';
 import { hashInts, mulberry32, pickWeighted, randInt, type Rng } from './rng';
 import { solve } from './solver';
 import type { Clue, Puzzle, Rect } from './types';
@@ -145,16 +145,13 @@ export const TARGET_TOLERANCE = 0.08;
 const TARGET_PARTITIONS = 3;
 const ratingBudget = (size: number) => (size <= 10 ? 250 : size <= 12 ? 200 : size <= 16 ? 120 : 60);
 
-/** The hardest kind of step a puzzle of this challenge may need: what-ifs only near the top. */
-export const tierCap = (challenge: number): Tier => (challenge < 3.5 ? 2 : challenge < 9 ? 3 : 4);
-
 /**
  * Move numbers inside their rectangles, one at a time, keeping each move that brings the
  * rating no further from the target. The rating only finishes puzzles with exactly one
  * solution, so uniqueness is kept. Returns null if no version was solvable within the cap.
  */
 function tuneClues(rng: Rng, p: Puzzle, target: number): { clues: Clue[]; challenge: number; miss: number } | null {
-  const cap = tierCap(target);
+  const cap = tierCap(p.size, target);
   const measure = (clues: Clue[]) => {
     const r = rate(clues, p.size, cap);
     return { ...r, miss: r.solved ? Math.abs(r.challenge - target) : Infinity };

@@ -41,7 +41,7 @@ export interface WorldLayout {
   /** World modes: drives puzzle difficulty (1 = easiest). Singles: the level number. */
   depthFor(z: Zone): number;
   /** Singles: how much thinking this level should need (see rating.ts) */
-  challengeFor?(z: Zone): number;
+  challengeFor?(z: Zone): number | undefined;
   /** short position label for the HUD, e.g. "Depth 7" or "1,250 m" */
   label(z: Zone): string;
   /** show "the world expands" when a new size first unlocks */
