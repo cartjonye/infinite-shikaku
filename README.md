@@ -55,7 +55,7 @@ Run logic lives in `src/runs.ts`.
 
 ## Saves
 
-Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `schema`, `version`, `theme`, `language`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
+Saves stay on the device (localStorage on the web, native storage in the phone apps; see Platforms). Every key starts with `infinite-shikaku:` (`infinity:<mode-option>`, `survival:<mode-option>`, `records`, `profile`, `prefs`, `controls-seen`, `first-run`, `schema`, `version`, `theme`, `language`, `sound`, plus `boot-theme`, which always lives in localStorage so the loading screen can use the theme's colours). Each Classic difficulty and each Focused grid size has its own save, marked with a gold dot in the mode sheet; the bin button next to Continue deletes a save without starting a new one.
 
 **Seed.** The bottom of the pause sheet shows the world's seed, and tapping it copies it. The format is `(schema)(mode)(option)_(seed)`, e.g. `a2CLHA_1K9ZQ3`: schema, mode `CL`/`FC`/`JO`/`MO`, option `EA`/`ME`/`HA`/`EX` for Classic, the grid size for Focused (`06` to `24`) and `00` for World modes, then the seed in base 36. Codes are read case-insensitively, and older codes with a numeric schema (such as `6CLHA_…`) still parse.
 
@@ -74,7 +74,8 @@ Saves stay on the device (localStorage on the web, native storage in the phone a
 - Below 9 px per cell (where clue numbers are hidden) the board is not playable: the clock pauses and every drag pans.
 - Input that doesn't touch a number does nothing. A drag over exactly one number with the right area places a rectangle; a drag over a number with the wrong area (or over several numbers) shows as a short red flash that fades in a second and replaces nothing. Tapping a number removes its rectangle (with Undo) or fills a 1; taps elsewhere do nothing. Taps right after a pan, pinch or glide, and long presses, are ignored.
 - Resuming plays a 3, 2, 1, Go countdown with the board locked, but only when a clock is actually running: always in Time Attack and Survival, and in Infinity only once the player has started the current zone.
-- First-time players see a short How to play (animated) and then the Controls dialog (draw, undo by tapping a number, move, zoom). Each links to the other and both are replayable. Confirmations use an in-game dialog, never the browser's.
+- **First run.** A player with nothing played on the device gets a welcome screen (language, with the device's as the default, and one of the illustrated themes) and then a guided 5×5 puzzle on the real board. A line of help follows what they do, a finger shows the next rectangle, and each kind of mistake says what was wrong. It ends with Start playing, which opens Classic Easy level 1 straight away. The lesson is never saved or counted, can be skipped, and can be replayed from Profile. The puzzle and its logic are in `src/lesson.ts`, its texts in the language files (`setup.*`, `lesson.*`); the `first-run` key stores `learned` or `skipped`.
+- Players who finished the lesson go straight into Singles. Otherwise (after skipping it, and in the World modes, which add moving around and unlocking) the first game opens with a short How to play (animated) and then the Controls dialog (draw, undo by tapping a number, move, zoom). Each links to the other and both are replayable. Confirmations use an in-game dialog, never the browser's.
 - In World modes the start zone has a gold outline and house badge; the Home button (H) glides back to it and points towards it while it is off screen.
 
 ## Puzzle guarantees
@@ -112,6 +113,14 @@ Theme fonts differ a lot in width, so text never relies on a font's size to fit:
 
 To add a theme, follow the guide at the top of [`src/theme/themes/classic.ts`](src/theme/themes/classic.ts), the reference theme in which every token is documented. In short: copy that file, fill in every token, add the fonts in `src/theme/fonts.ts`, call `registerTheme` in `src/theme/themes/index.ts`, and run `npm test`. `registerTheme` rejects a theme with a missing or malformed token and names each problem, and `tests/themes.test.ts` checks every registered theme for readable contrast (4.5:1 for text, including the numbers on every piece colour; 3:1 for marks).
 
+## Sound
+
+Music and effects can be switched on and off separately under Profile and on every pause sheet; both start on. The choice is saved in the `sound` key and kept by Reset progress and Delete statistics. Browsers allow sound only after the first tap or key, so nothing plays or downloads before that. All sound stops while the game is out of sight.
+
+- `src/audio/sounds.ts` lists every effect and tune, its volume and which theme plays which music. **To swap a sound, replace its file in `src/audio/files/`.** For a music file that already loops cleanly, also remove its `loop` entry.
+- `src/audio/index.ts` is the player (Web Audio). Only the current theme's music is loaded, about 650 KB.
+- `scripts/make-sounds.py` synthesises all the current files, so they carry no third-party licence. Everything is in G major or E minor, so the effects fit the music. The note of a correct rectangle climbs as the zone fills up.
+
 ## Languages
 
 The game ships in English and Indonesian. It starts in the first of the device's languages that it has, or English; **Language** on the Profile screen overrides that, and its first option follows the device again. Numbers and dates are written the language's way.
@@ -140,7 +149,7 @@ In code, `t('key', { n: 3 })` from `src/i18n` looks up a text. Fixed texts in `i
 - `tests/golden.test.ts` pins the random number generator, the layouts and generated puzzles. Solved zones are regenerated from the seed, so if one of these fails, the change rewrites existing worlds. Undo it, or make it on purpose: bump `SCHEMA` in `src/storage.ts` and refresh the values with `GOLDEN_PRINT=1 npx vitest run tests/golden.test.ts`.
 - The solver is cross-checked against an independent brute-force tiler, both on generated puzzles and on random small grids with zero, one or several solutions.
 - Timing checks in `tests/scale.test.ts` are ceilings about 10x the measured values, so a slow CI runner does not fail them.
-- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover first launch, the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run, Survival (time bonuses, resuming a run after a reload, Surrender), Journey and Mosaic (unlocking zones, Continue, progress after a reload) Seeded play, and the languages (device default, the picker, and Indonesian fitting a 320 px screen). Locally they use the installed Chromium; the workflows install it first.
+- The browser tests drive the game through the `window.__shikaku` hook at the end of `src/main.ts`, and fail on any page error or `console.error`. They cover the first run (welcome screen, lesson, skipping, returning players), the guides, solving a level by dragging, Continue after a reload, wrong drags, Undo, pause, a Time Attack run, Survival (time bonuses, resuming a run after a reload, Surrender), Journey and Mosaic (unlocking zones, Continue, progress after a reload) Seeded play, and the languages (device default, the picker, and Indonesian fitting a 320 px screen). Locally they use the installed Chromium; the workflows install it first.
 - Every pull request runs the coverage gate, the build and the browser tests (`checks.yml`), without deploying.
 - The deploy workflow (`pages.yml`) runs the coverage gate and the browser tests before publishing; the Android workflow runs the unit tests.
 

@@ -77,6 +77,18 @@
       <div class="solve-sub"></div>
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
+
+    <div id="lesson" class="lesson" hidden>
+      <div id="lesson-hint" class="lesson-hint" aria-hidden="true" hidden><div class="lesson-box"></div><div class="lesson-finger"></div></div>
+      <button id="btn-lesson-skip" class="secondary lesson-skip" data-i18n="lesson.skip">Skip</button>
+      <div id="lesson-card" class="lesson-card">
+        <p id="lesson-text" role="status" aria-live="polite"></p>
+        <div id="lesson-done" class="stack" hidden>
+          <button id="btn-lesson-play" class="primary" data-i18n="lesson.play">Start playing</button>
+          <button id="btn-lesson-menu" class="secondary" data-i18n="lesson.allModes">See all modes</button>
+        </div>
+      </div>
+    </div>
     <div id="banner" role="status" aria-live="polite">
       <div class="banner-title"></div>
       <div class="banner-sub"></div>
@@ -106,6 +118,7 @@
           <div id="stats-sizes" class="stats-sizes"></div>
         </div>
         <div class="sheet-actions">
+          <div class="sound-switches" role="group"></div>
           <div class="stack">
             <button class="primary" data-close data-i18n="resume">Resume</button>
             <div class="row">
@@ -129,6 +142,7 @@
           <div id="run-pause-sizes" class="stats-sizes"></div>
         </div>
         <div class="sheet-actions">
+          <div class="sound-switches" role="group"></div>
           <div class="stack">
             <button id="btn-run-resume" class="primary" data-i18n="resume">Resume</button>
             <div class="row">
@@ -214,6 +228,22 @@
     <div id="menu" class="menu" hidden>
       <div id="menu-scene" class="menu-scene" aria-hidden="true"></div>
       <div class="menu-inner">
+        <section id="menu-setup" class="menu-screen" hidden>
+          <div class="menu-title">Infinite<span>Shikaku</span></div>
+          <div class="setup-card">
+            <h2 data-i18n="setup.welcome">Welcome</h2>
+            <label class="field-label" for="setup-language" data-i18n="language">Language</label>
+            <select id="setup-language" class="language-picker"></select>
+            <div class="field-label" id="setup-theme-label" data-i18n="setup.look">Pick a look</div>
+            <div id="setup-themes" class="theme-grid" role="radiogroup" aria-labelledby="setup-theme-label"></div>
+            <p class="setup-note" data-i18n="setup.more">There are more in Profile, and you can switch any time.</p>
+            <div class="stack">
+              <button id="btn-setup-learn" class="primary" data-i18n="setup.learn">Learn to play</button>
+              <button id="btn-setup-skip" class="secondary" data-i18n="setup.skip">I know Shikaku</button>
+            </div>
+          </div>
+        </section>
+
         <section id="menu-home" class="menu-screen">
           <div id="menu-logo" class="menu-logo" aria-hidden="true"></div>
           <div class="menu-title">Infinite<span>Shikaku</span></div>
@@ -260,10 +290,12 @@
           <div id="profile-styles" class="pill-row"></div>
           <div class="field-label profile-label" data-i18n="bySize">By grid size</div>
           <div id="profile-sizes" class="stats-sizes"></div>
+          <div class="sound-switches" role="group"></div>
           <label class="field-label profile-label" for="language-picker" data-i18n="language">Language</label>
           <select id="language-picker" class="language-picker"></select>
           <div class="field-label profile-label" id="theme-label" data-i18n="theme">Theme</div>
           <div id="theme-picker" class="theme-grid" role="radiogroup" aria-labelledby="theme-label"></div>
+          <button id="btn-replay-lesson" class="secondary replay-lesson" data-i18n="setup.replay">Play the tutorial</button>
           <div class="profile-danger">
             <button id="btn-delete-stats" class="secondary surrender" data-i18n="deleteStats">Delete statistics</button>
             <button id="btn-reset-progress" class="secondary surrender" data-i18n="resetProgress">Reset progress</button>

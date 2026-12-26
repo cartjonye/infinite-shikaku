@@ -79,7 +79,9 @@ import { ZoneCache } from './zones';
 import { pacing } from './pacing';
 import { SCENES } from './scenes';
 import { scheduleFit } from './fit';
+import { audioState, placeSemitones, playEffect, setMusicTheme, setSound, setupAudio, soundSettings } from './audio';
 import { LANGUAGES, applyLanguage, deviceLanguage, longDate, num, onLanguageChange, pickLanguage, pickedLanguage, t, themeName } from './i18n';
+import { LESSON_PUZZLE, lessonProblem, lessonStep, say, type LessonLine } from './lesson';
 
 /** Mode cards are laid out by family: Singles on top, World below. */
 const MODE_ROWS: { family: 'singles' | 'world'; modes: ModeId[] }[] = [
@@ -106,7 +108,8 @@ let world = new World(layout, save);
 let dirty = true;
 let zones = new ZoneCache(save.seed, layout, () => (dirty = true));
 // a new theme repaints the board and redraws the art (corner radius comes from the theme)
-onThemeChange(() => {
+onThemeChange((t) => {
+  setMusicTheme(t.id);
   dirty = true;
   refreshArt();
   scheduleFit();
@@ -128,11 +131,13 @@ let lastInteracted: Zone | null = null;
 // ---------- persistence ----------
 /** True while playing a world from a typed seed code: never saved, never counted. */
 let seeded = false;
+/** True during the guided first puzzle: also never saved or counted (see "first run"). */
+let lesson = false;
 let saveTimer: number | undefined;
 function saveNow() {
   window.clearTimeout(saveTimer);
   flushProfile();
-  if (!inGame || seeded) return; // a seeded game is never saved
+  if (!inGame || seeded || lesson) return; // a seeded game or the lesson is never saved
   save.cam = { ...cam };
   if (run) {
     // Time Attack is never saved; a Survival run keeps one slot per world until it ends
@@ -149,7 +154,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveNow();
   lastTick = performance.now();
   // coming back to a live run: give the player a moment before the clock moves again
-  if (!document.hidden && inGame && runPhase !== 'over' && !anyModalOpen() && clockRunning()) startCountdown(t('welcomeBack'));
+  if (!document.hidden && inGame && !lesson && runPhase !== 'over' && !anyModalOpen() && clockRunning()) startCountdown(t('welcomeBack'));
 });
 window.addEventListener('pagehide', saveNow);
 
@@ -278,12 +283,13 @@ canvas.addEventListener('pointerdown', (e) => {
   if (moveOn) return moveOn(); // a tap while a solved board celebrates goes to the next one
   canvas.setPointerCapture(e.pointerId);
   const p = localPos(e);
+  if (lesson && ptrs.size) return; // the lesson's board stays put: one finger, no pinch
   ptrs.set(e.pointerId, p);
   stopCam();
   if (ptrs.size === 2) return startPinch();
   if (ptrs.size > 2) return;
   if (e.pointerType === 'mouse' && e.button !== 0) {
-    mode = { kind: 'pan', moved: 0 };
+    if (!lesson) mode = { kind: 'pan', moved: 0 };
     return;
   }
   const h = cellAt(p.x, p.y);
@@ -292,7 +298,7 @@ canvas.addEventListener('pointerdown', (e) => {
     mode = { kind: 'draw', zone: h.zone, r0: h.r, c0: h.c, sx: p.x, sy: p.y, moved: false, t0: performance.now() };
     lastInteracted = h.zone;
     preview = { zone: h.zone, rect: { r: h.r, c: h.c, w: 1, h: 1 } };
-  } else {
+  } else if (!lesson) {
     mode = { kind: 'pan', moved: 0 };
   }
   dirty = true;
@@ -330,6 +336,8 @@ canvas.addEventListener('pointermove', (e) => {
       h: Math.abs(r - mode.r0) + 1,
       w: Math.abs(c - mode.c0) + 1,
     };
+    const was = preview?.rect;
+    if (was && (was.w !== rect.w || was.h !== rect.h)) playEffect('drag');
     preview = { zone: z, rect };
     dirty = true;
   }
@@ -367,12 +375,15 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
           if (gone) {
             clearUndo();
             acted = true;
-            toast(t('removed'), {
+            playEffect('remove');
+            // the lesson's own card says what to do next
+            if (!lesson) toast(t('removed'), {
               action: {
                 label: t('undo'),
                 run: () => {
                   if (world.status(z) !== 'open') return;
                   world.place(k, gone);
+                  placeSound(z);
                   afterMove(z);
                 },
               },
@@ -380,15 +391,18 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
           } else if (clue.v === 1) {
             clearUndo();
             world.place(k, { r: clue.r, c: clue.c, w: 1, h: 1 });
+            placeSound(z);
             acted = true;
           }
         }
       }
     } else {
       const kind = World.classify(p, rect);
+      if (lesson) lessonNote = lessonProblem(rect);
       if (kind === 'ok') {
         clearUndo();
         world.place(k, rect);
+        placeSound(z);
         const f = world.failed;
         if (f && f.zone === z && rectsOverlap(f.rect, rect)) world.failed = null;
         acted = true;
@@ -396,12 +410,16 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
         clearUndo();
         // flash the wrong attempt red for a moment, without touching any placed rectangle
         world.failed = { zone: z, rect: { ...rect }, at: performance.now() };
+        playEffect('wrong');
         acted = true;
       }
       // a drag that touches no number does nothing at all
       if (acted && !(k in save.timers)) save.timers[k] = 0; // the clock starts with the first real attempt
     }
+    // a tap that did nothing: the player may not know to drag
+    if (lesson && rect.w * rect.h === 1) lessonNote = acted ? null : lessonProblem(rect);
     if (acted) afterMove(z);
+    if (lesson) renderLesson();
   }
   if (mode.kind === 'pan') {
     if (mode.moved > 8) lastGestureAt = now;
@@ -410,6 +428,12 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
   preview = null;
   mode = { kind: 'none' };
   dirty = true;
+}
+
+/** A correct rectangle: the note climbs as the zone fills up. */
+function placeSound(z: Zone) {
+  const covered = world.rects(z.key).reduce((n, q) => n + q.w * q.h, 0);
+  playEffect('place', { semitones: placeSemitones(covered / (z.size * z.size)) });
 }
 
 /** Bookkeeping after any change to a zone's rectangles. */
@@ -428,7 +452,7 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    if (!inGame) return;
+    if (!inGame || lesson) return;
     stopCam();
     const b = canvas.getBoundingClientRect();
     const sx = e.clientX - b.left;
@@ -455,6 +479,10 @@ canvas.addEventListener(
 
 window.addEventListener('keydown', (e) => {
   if (!inGame || runPhase === 'over' || countdownActive) return;
+  if (lesson) {
+    if (e.key === 'Escape') leaveLesson();
+    return;
+  }
   if (e.key === 'Escape' || e.key === 'p') {
     if (anyModalOpen()) closeModals();
     else openPause();
@@ -470,11 +498,17 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- solving ----------
+/** Just after the note of the last rectangle, so both are heard. */
+const solveSound = (bigger: boolean) => playEffect(bigger ? 'expand' : 'solve', { delay: 0.12 });
 function onSolved(z: Zone) {
   const k = z.key;
   const p = zones.get(z)!;
   const ms = save.timers[k] ?? 0;
   const newlyOpen = world.markSolved(z, p);
+  if (lesson) {
+    solveSound(false);
+    return finishLesson();
+  }
   if (run) return onRunSolved(z, newlyOpen, ms);
   const st = save.stats;
   st.zonesSolved++;
@@ -488,6 +522,7 @@ function onSolved(z: Zone) {
   for (const o of newlyOpen) zones.request(o, true);
   nextSingle(newlyOpen);
   const bigger = layout.expansionBanner ? newlyOpen.find((o) => !save.seenSizes.includes(o.size)) : undefined;
+  solveSound(!!bigger);
   if (bigger) {
     save.seenSizes.push(bigger.size);
     revealExpansion(bigger);
@@ -840,7 +875,7 @@ function clockRunning(): boolean {
 let nextCountdownSub = '';
 function readyUp(sub?: string) {
   if (sub) nextCountdownSub = sub;
-  if (!coachSeen()) return openCoach();
+  if (!coachSeen() && !knowsSingles()) return openCoach();
   const msg = nextCountdownSub || t('getReady');
   nextCountdownSub = '';
   if (clockRunning()) startCountdown(msg);
@@ -1133,8 +1168,8 @@ async function startSession(d: SaveData, o: { seeded?: boolean } = {}) {
   renderHelpMode();
   saveNow();
   updateHud();
-  // first visit: How to play, then the controls card, then the countdown
-  if (!save.seenHelp) {
+  // first visit (unless the lesson already taught it): How to play, then the controls card, then the countdown
+  if (!save.seenHelp && !knowsSingles()) {
     nextCountdownSub = t('goExplore');
     openGuide();
   } else readyUp(d.solved.length ? t('welcomeBack') : t('goExplore'));
@@ -1206,6 +1241,7 @@ function startCountdown(sub: string) {
       return;
     }
     num.textContent = n > 0 ? String(n) : t('go');
+    playEffect(n > 0 ? 'count' : 'go');
     scheduleFit();
     num.classList.remove('tick');
     void num.offsetWidth;
@@ -1281,6 +1317,7 @@ function onRunSolved(z: Zone, newlyOpen: Zone[], ms: number) {
   nextSingle(newlyOpen);
   floatText(z, run.style === 'survival' ? t('seconds', { n: Math.round(bonus / 1000) }) : `+${areaText(z.size * z.size)}`);
   const bigger = layout.expansionBanner ? newlyOpen.find((o) => !save.seenSizes.includes(o.size)) : undefined;
+  solveSound(!!bigger);
   if (bigger) {
     save.seenSizes.push(bigger.size);
     showBanner(t('expands'), t('expandsSub', { size: `${bigger.size}×${bigger.size}` }));
@@ -1392,6 +1429,7 @@ function showResults(r: RunState, isBest: boolean, previous: ReturnType<typeof g
   art.hidden = !s || !cleared.length;
   art.innerHTML = s && cleared.length ? s.results(cleared) : '';
   resultsModal.hidden = false;
+  playEffect(isBest ? 'best' : 'end');
   scheduleFit();
 }
 
@@ -1442,9 +1480,10 @@ const menuEl = $('#menu');
 let menuStyle: PlayStyle | null = null;
 /** The extra home-menu pages (none while home or a play style is shown). */
 let menuPage: 'profile' | 'seeded' | null = null;
-const MENU_SCREENS = ['#menu-home', '#menu-style', '#menu-profile', '#menu-seeded'];
+const MENU_SCREENS = ['#menu-setup', '#menu-home', '#menu-style', '#menu-profile', '#menu-seeded'];
 function showScreen(id: string) {
   for (const s of MENU_SCREENS) $(s).hidden = s !== id;
+  if (id !== '#menu-setup') $('#setup-themes').innerHTML = ''; // Profile has the only theme cards from here on
   menuEl.dataset.screen = id.slice(6); // '#menu-home' → 'home'
   menuStatus('');
   menuEl.scrollTop = 0;
@@ -1788,7 +1827,7 @@ function renderProfile() {
     (['infinity', 'timeattack', 'survival'] as PlayStyle[]).map((s) => [`${t(`style.${s}`)} ${num(p.byStyle[s])}`, p.byStyle[s] ? 'gold' : 'dim']),
   );
   $('#profile-sizes').innerHTML = sizeTable(p.bySize);
-  renderLanguagePicker();
+  renderLanguagePickers();
   renderThemePicker();
 }
 
@@ -1807,25 +1846,32 @@ function refreshArt() {
   else if (menuStyle) renderRunPanel();
 }
 
-// ----- Language picker (Profile) -----
-const languagePicker = $<HTMLSelectElement>('#language-picker');
-function renderLanguagePicker() {
+// ----- Language pickers (Profile and the welcome screen) -----
+const languagePickers = document.querySelectorAll<HTMLSelectElement>('.language-picker');
+function renderLanguagePickers() {
   const picked = pickedLanguage();
-  languagePicker.innerHTML =
+  const options =
     `<option value="">${esc(t('deviceLanguage', { name: LANGUAGES[deviceLanguage()].name }))}</option>` +
     Object.entries(LANGUAGES)
       .map(([code, l]) => `<option value="${esc(code)}" lang="${esc(code)}">${esc(l.name)}</option>`)
       .join('');
-  languagePicker.value = picked ?? '';
+  for (const el of languagePickers) {
+    el.innerHTML = options;
+    el.value = picked ?? '';
+  }
 }
-languagePicker.addEventListener('change', () => pickLanguage(languagePicker.value || null));
+for (const el of languagePickers) el.addEventListener('change', () => pickLanguage(el.value || null));
 // the device's language changed while the game is open
 window.addEventListener('languagechange', applyLanguage);
 /** Write everything on screen again in the new language (index.html's own texts already are). */
 onLanguageChange(() => {
   dirty = true;
+  renderSoundSwitches();
   renderRunOptions();
-  if (inGame) {
+  if (lesson) {
+    if (world.status(layout.origin) === 'solved') finishLesson();
+    else renderLesson();
+  } else if (inGame) {
     renderSessionMode();
     renderHelpMode();
     updateHud();
@@ -1834,6 +1880,7 @@ onLanguageChange(() => {
   } else if (menuPage === 'profile') renderProfile();
   else if (menuPage === 'seeded') renderSeedPreview();
   else if (menuStyle) showStyle(menuStyle);
+  else if (menuEl.dataset.screen === 'setup') showSetup();
   else renderResumeLast();
   if (!modeSheet.hidden) openModeSheet(sheetMode);
   scheduleFit();
@@ -1860,10 +1907,11 @@ function themeCardVars(t: Theme): string {
     .map(([k, x]) => `${k}:${x}`)
     .join(';');
 }
-function renderThemePicker() {
+/** Fill a radio group with theme cards; the previews need each theme's own fonts. */
+function renderThemeCards(box: HTMLElement, themes: Theme[]) {
   const active = currentTheme().id;
   const piece = (cls: string, colour: string, n: number) => `<span class="tc-piece ${cls}" style="--c:${colour}">${n}</span>`;
-  $('#theme-picker').innerHTML = allThemes()
+  box.innerHTML = themes
     .map((theme) => {
       const p = theme.board.pieces;
       const board =
@@ -1881,29 +1929,36 @@ function renderThemePicker() {
     })
     .join('');
   // the previews are only true to life in their own fonts (each is a small file)
-  for (const theme of allThemes()) void loadThemeFonts(theme);
+  for (const theme of themes) void loadThemeFonts(theme);
   scheduleFit();
+}
+const renderThemePicker = () => renderThemeCards($('#theme-picker'), allThemes());
+/** Make a group of theme cards work: click, or move the choice with the arrow keys. */
+function wireThemeCards(box: HTMLElement, themes: () => Theme[]) {
+  const choose = (id: string) => {
+    chooseTheme(id);
+    if (menuPage === 'profile') renderProfile(); // the cards, and the area in the new theme's unit
+    else renderThemeCards(box, themes());
+    box.querySelector<HTMLElement>(`[data-theme-id="${CSS.escape(id)}"]`)?.focus();
+  };
+  box.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.theme-card');
+    if (b?.dataset.themeId) choose(b.dataset.themeId);
+  });
+  box.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const ids = themes().map((x) => x.id);
+    choose(ids[(ids.indexOf(currentTheme().id) + step + ids.length) % ids.length]);
+  });
 }
 function chooseTheme(id: string) {
   if (id === currentTheme().id) return;
   applyTheme(id);
   saveThemeId(id);
-  renderProfile(); // the picker, and the area in the new theme's unit
-  $<HTMLElement>(`#theme-picker [data-theme-id="${CSS.escape(id)}"]`)?.focus();
 }
-$('#theme-picker').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('.theme-card');
-  if (b?.dataset.themeId) chooseTheme(b.dataset.themeId);
-});
-// a radio group: arrow keys move the choice
-$('#theme-picker').addEventListener('keydown', (e) => {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  if (!step) return;
-  e.preventDefault();
-  const ids = allThemes().map((t) => t.id);
-  const i = ids.indexOf(currentTheme().id);
-  chooseTheme(ids[(i + step + ids.length) % ids.length]);
-});
+wireThemeCards($('#theme-picker'), allThemes);
 $('#btn-profile').addEventListener('click', showProfile);
 $('#btn-profile-back').addEventListener('click', showHome);
 $('#btn-delete-stats').addEventListener('click', async () => {
@@ -1932,11 +1987,178 @@ $('#btn-reset-progress').addEventListener('click', async () => {
   menuStatus(t('progressReset'));
 });
 
+// ---------- first run: a welcome screen, then the guided puzzle ----------
+/** 'skipped' or 'learned' once the player has been through the first run. */
+const FIRST_RUN_KEY = `${PREFIX}first-run`;
+const learned = () => kv.get(FIRST_RUN_KEY) === 'learned';
+/** The lesson covers all of Singles. The World modes still explain moving around and unlocking. */
+const knowsSingles = () => learned() && isSingles(layout);
+/** Nothing was ever played on this device, and the first run was not finished or skipped. */
+function isNewPlayer(): boolean {
+  const p = loadProfile();
+  return kv.get(FIRST_RUN_KEY) === null && !lastPlayed() && !p.zonesSolved && !p.totalPlayMs;
+}
+/** The welcome screen offers the illustrated themes; Profile has them all. */
+const setupThemes = () => allThemes().filter((x) => x.scene);
+function showSetup() {
+  menuStyle = null;
+  menuPage = null;
+  renderLanguagePickers();
+  renderThemeCards($('#setup-themes'), setupThemes());
+  showScreen('#menu-setup');
+}
+wireThemeCards($('#setup-themes'), setupThemes);
+
+const lessonEl = $('#lesson');
+const lessonCard = $('#lesson-card');
+const lessonHint = $('#lesson-hint');
+/** why the last try was not placed; shown until the next try */
+let lessonNote: LessonLine | null = null;
+/** when the player last did something: the pointer waits a while before helping again */
+let lessonActedAt = 0;
+const LESSON_IDLE_MS = 7000;
+
+function startLesson() {
+  const d = freshSave('focused', { size: LESSON_PUZZLE.size });
+  setSession(createFocusedLayout(LESSON_PUZZLE.size), d, false);
+  zones.put(layout.origin, LESSON_PUZZLE);
+  seeded = false;
+  run = null;
+  runPhase = null;
+  lesson = true;
+  lessonNote = null;
+  inGame = true;
+  document.body.classList.add('in-game', 'in-lesson');
+  document.body.classList.remove('in-run');
+  menuEl.hidden = true;
+  lessonEl.hidden = false;
+  renderLesson();
+  cam = lessonCam();
+}
+/** Fit the board into the space the lesson card leaves: above it, or beside it on a phone held sideways. */
+function lessonCam(): Camera {
+  const z = layout.origin;
+  const card = lessonCard.getBoundingClientRect();
+  const beside = card.left > renderer.w / 2;
+  const x1 = beside ? card.left : renderer.w;
+  const y0 = beside ? 0 : $('#btn-lesson-skip').getBoundingClientRect().bottom;
+  const y1 = beside ? renderer.h : card.top;
+  const zoom = Math.max(MIN_PLAY_ZOOM, Math.min(MAX_ZOOM, Math.min(x1 - 24, y1 - y0 - 24) / (z.size + 0.6)));
+  const [cx, cy] = zoneCenter(z);
+  return { x: cx - (x1 / 2 - renderer.w / 2) / zoom, y: cy - ((y0 + y1) / 2 - renderer.h / 2) / zoom, zoom };
+}
+function renderLesson() {
+  if (world.status(layout.origin) === 'solved') return;
+  lessonActedAt = performance.now();
+  const step = lessonStep(world.rects(layout.origin.key));
+  lessonCard.classList.toggle('oops', !!lessonNote || step.id === 'misfit');
+  $('#lesson-text').textContent = say(lessonNote ?? step);
+  $('#lesson-done').hidden = true;
+  $('#btn-lesson-skip').hidden = false;
+}
+/** Keep the moving finger over the next rectangle (or the number to tap). */
+function placeLessonHint(now: number) {
+  const step = lessonStep(world.rects(layout.origin.key));
+  const q = step.target;
+  const waiting = step.id === 'fill' && now - lessonActedAt < LESSON_IDLE_MS;
+  lessonHint.hidden = !q || waiting || mode.kind === 'draw' || world.status(layout.origin) === 'solved';
+  if (lessonHint.hidden || !q) return;
+  const [x, y] = renderer.toScreen(cam, layout.origin.x0 + q.c, layout.origin.y0 + q.r);
+  const st = lessonHint.style;
+  st.left = `${x}px`;
+  st.top = `${y}px`;
+  st.width = `${q.w * cam.zoom}px`;
+  st.height = `${q.h * cam.zoom}px`;
+  st.setProperty('--cell', `${cam.zoom}px`);
+  lessonHint.classList.toggle('tap', step.id === 'misfit');
+}
+function finishLesson() {
+  kv.set(FIRST_RUN_KEY, 'learned');
+  lessonNote = null;
+  lessonCard.classList.remove('oops');
+  $('#lesson-text').textContent = say({ id: 'done' });
+  $('#lesson-done').hidden = false;
+  $('#btn-lesson-skip').hidden = true;
+  // someone replaying it already has games: only the menu makes sense then
+  $('#btn-lesson-play').hidden = !!lastPlayed();
+  $('#btn-lesson-menu').textContent = lastPlayed() ? t('backToMenu') : t('lesson.allModes');
+}
+function closeLesson() {
+  lesson = false;
+  inGame = false;
+  lessonEl.hidden = true;
+  document.body.classList.remove('in-game', 'in-lesson');
+}
+function leaveLesson() {
+  closeLesson();
+  if (kv.get(FIRST_RUN_KEY) === null) kv.set(FIRST_RUN_KEY, 'skipped');
+  menuEl.hidden = false;
+  showHome();
+}
+$('#btn-setup-learn').addEventListener('click', startLesson);
+$('#btn-setup-skip').addEventListener('click', () => {
+  kv.set(FIRST_RUN_KEY, 'skipped');
+  showHome();
+});
+$('#btn-replay-lesson').addEventListener('click', startLesson);
+$('#btn-lesson-skip').addEventListener('click', leaveLesson);
+$('#btn-lesson-menu').addEventListener('click', leaveLesson);
+$('#btn-lesson-play').addEventListener('click', () => {
+  closeLesson();
+  void startSession(freshSave('classic', { difficulty: 'easy' }));
+});
+
+// ---------- sound: the switches on the Profile screen and both pause sheets, and button clicks ----------
+function renderSoundSwitches() {
+  const on = soundSettings();
+  const note = '<path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" />';
+  const speaker = '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />';
+  const items = [
+    ['music', t('music'), note],
+    ['effects', t('effects'), speaker],
+  ] as const;
+  const html = items
+    .map(
+      ([id, label, icon]) =>
+        `<button class="sound-btn" role="switch" aria-checked="${on[id]}" data-sound="${id}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">${icon}${on[id] ? '' : '<path d="M4 4l16 16" />'}</svg><span>${label}</span></button>`,
+    )
+    .join('');
+  document.querySelectorAll<HTMLElement>('.sound-switches').forEach((el) => {
+    el.setAttribute('aria-label', t('sound'));
+    el.innerHTML = html;
+  });
+}
+document.querySelectorAll<HTMLElement>('.sound-switches').forEach((el) =>
+  el.addEventListener('click', (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('.sound-btn')?.dataset.sound as 'music' | 'effects' | undefined;
+    if (!id) return;
+    setSound({ [id]: !soundSettings()[id] });
+    renderSoundSwitches();
+    el.querySelector<HTMLElement>(`[data-sound="${id}"]`)?.focus();
+  }),
+);
+// Undo has its own sound
+document.addEventListener(
+  'click',
+  (e) => {
+    const b = (e.target as Element).closest?.('button');
+    if (b && !b.classList.contains('toast-action')) playEffect('click');
+  },
+  true,
+);
+renderSoundSwitches();
+setMusicTheme(currentTheme().id);
+setupAudio();
+
 // ---------- phone apps: back button and backgrounding ----------
 /** Android back: close what is on top, pause a game, step back in the menu; false = leave the app. */
 function handleBack(): boolean {
   if (!confirmModal.hidden) {
     settleConfirm(false);
+    return true;
+  }
+  if (lesson) {
+    leaveLesson();
     return true;
   }
   if (inGame) {
@@ -1971,7 +2193,11 @@ function frame(now: number) {
   lastTick = now;
   if (inGame && run) {
     if (runPhase === 'live' && !countdownActive && !document.hidden && !anyModalOpen()) {
+      const secondsLeft = Math.ceil(run.clockMs / 1000);
       run.clockMs -= dt;
+      // a tick for each of the last ten seconds
+      const left = Math.ceil(run.clockMs / 1000);
+      if (left !== secondsLeft && left > 0 && left <= 10) playEffect('low');
       run.elapsedMs += dt;
       addPlayTime(dt);
       const z = zoneClock();
@@ -1987,7 +2213,7 @@ function frame(now: number) {
     }
   } else if (inGame && !countdownActive && !document.hidden && !anyModalOpen()) {
     save.stats.totalPlayMs += dt;
-    if (!seeded) addPlayTime(dt);
+    if (!seeded && !lesson) addPlayTime(dt);
     const z = timerRunning();
     if (z) save.timers[z.key] += dt;
     // autosave so a reload never loses more than a few seconds of clock
@@ -2017,6 +2243,7 @@ function frame(now: number) {
   if (dirty) {
     dirty = renderer.draw(cam, world, zones, preview, inGame ? focusZone() : null);
   }
+  if (lesson) placeLessonHint(now);
   hudAcc += dt;
   if (hudAcc > 200) {
     hudAcc = 0;
@@ -2027,6 +2254,7 @@ function frame(now: number) {
 
 function onResize() {
   renderer.resize();
+  if (lesson) cam = lessonCam();
   dirty = true;
   scheduleFit();
 }
@@ -2042,7 +2270,8 @@ renderer.onArt = () => (dirty = true);
 setSession(layout, save, false);
 $('#menu-logo').innerHTML = brandArt();
 renderScene();
-showHome();
+if (isNewPlayer()) showSetup();
+else showHome();
 menuEl.hidden = false;
 requestAnimationFrame(frame);
 // everything is in place: reveal the page and fade the loading mark out
@@ -2090,6 +2319,9 @@ const zoneOf = (key: string) => zoneByKey(layout, key) ?? layout.origin;
   neighbours: (key: string) => edgeNeighbours(layout, zoneOf(key)),
   flyTo: (key: string) => flyTo(zoneOf(key)),
   idle: () => !camAnim,
+  get audio() {
+    return audioState();
+  },
   get run() {
     return run;
   },
@@ -2102,6 +2334,10 @@ const zoneOf = (key: string) => zoneByKey(layout, key) ?? layout.origin;
   skipCountdown: () => stopCountdown(),
   get failed() {
     return world.failed ? { zone: world.failed.zone.key, ...world.failed.rect } : null;
+  },
+  /** the lesson's next rectangle or number to tap, or null outside the lesson */
+  get lesson() {
+    return lesson ? lessonStep(world.rects(layout.origin.key)) : null;
   },
   dismissCoach: () => kv.set(COACH_KEY, '1'),
   /** test helper: take time off the run clock */

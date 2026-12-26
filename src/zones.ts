@@ -72,6 +72,11 @@ export class ZoneCache {
     this.onReady(key);
   }
 
+  /** Use this puzzle for a zone instead of generating one (the guided first puzzle). */
+  put(z: Zone, p: Puzzle) {
+    this.store(z.key, p);
+  }
+
   get(z: Zone): Puzzle | undefined {
     const p = this.cache.get(z.key);
     if (p) {

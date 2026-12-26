@@ -128,5 +128,6 @@ test('Survival: Surrender ends the run and counts the time survived', async ({ p
   await page.locator('.style-btn[data-style="survival"]').click();
   await expect(page.locator('#sv-saved')).toBeHidden();
   await expect(page.locator('#btn-run-start')).toBeVisible();
-  await expect(page.locator('#run-best')).toContainText(mmss(survivedMs));
+  // the record is stored in whole ms, so 1999.6 ms reads 00:02 here
+  await expect(page.locator('#run-best')).toContainText(mmss(Math.round(survivedMs)));
 });
